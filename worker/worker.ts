@@ -132,12 +132,8 @@ export default {
         }
 
         try {
-            const rawBody = await request.clone().text()
-            console.log('Raw body received:', rawBody)
-
             const body = (await request.json()) as RecipeRequestBody
             const ingredients = body.ingredients
-            console.log('Parsed ingredients:', JSON.stringify(ingredients))
 
             if (!Array.isArray(ingredients) || ingredients.length === 0) {
                 return new Response(JSON.stringify({ error: 'No ingredients provided' }), {
