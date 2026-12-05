@@ -52,7 +52,7 @@ function preloadAndShrink(src: string, timeoutMs = 30000): Promise<void> {
   })
 }
 
-const catImagesReady: Promise<Map<string, string>> = Promise.allSettled(CAT_IMAGES.map(preloadAndShrink)).then(() => CAT_BLOB_URLS)
+const catImagesReady: Promise<Map<string, string>> = Promise.allSettled(CAT_IMAGES.map(src => preloadAndShrink(src))).then(() => CAT_BLOB_URLS)
 
 function shuffle<T>(arr: T[]): T[] {
   const a = [...arr]
