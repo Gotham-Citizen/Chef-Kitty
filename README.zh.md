@@ -74,13 +74,14 @@ npm run dev
 ### 构建生产版本
 
 ```bash
+npm run typecheck
 npm run build
 npm run preview
 ```
 
 ## 功能特性
 
-- **食材自动补全** — 输入时从精选的三语食材列表（`src/ingredients.js`）中显示建议，支持键盘导航；界面为中文时建议还会按拼音及首字母匹配（如输入 `qie` 或 `qr` 可匹配 `茄子`/`茄`）；无完全匹配时通过 Levenshtein 距离做模糊匹配，可容错拼写错误（如输入 `chiken` 会提示 `chicken`）
+- **食材自动补全** — 输入时从精选的三语食材列表（`src/ingredients.ts`）中显示建议，支持键盘导航；界面为中文时建议还会按拼音及首字母匹配（如输入 `qie` 或 `qr` 可匹配 `茄子`/`茄`）；无完全匹配时通过 Levenshtein 距离做模糊匹配，可容错拼写错误（如输入 `chiken` 会提示 `chicken`）
 - **相似食材检测** — 使用 Levenshtein 距离计算相似度，添加新食材时若与已添加食材相似度 ≥ 0.8 会提示重复（如 `tomatos` 会被判定为与 `tomatoes` 重复）
 - **AI 生成食谱** — 至少添加 4 种食材后，点击 **生成食谱**
 - **食谱即时呈现、配图后台加载** — 食谱一经生成立即渲染，菜品照片在后台从 TheMealDB / Wikimedia Commons 异步查找，就绪后自动显示
@@ -97,18 +98,19 @@ npm run preview
 1. 在表单中输入食材并添加到列表中（带自动补全建议）。
 2. 当食材达到 4 种后，点击 **生成食谱**。
 3. 应用将食材发送到 Cloudflare Worker，Worker 将请求代理至 Groq API（`openai/gpt-oss-20b`），并使用严格模式（Structured Outputs）保证响应符合 JSON Schema。
-4. AI 返回 Markdown 格式的食谱，立即渲染在页面上；匹配的菜品照片通过 `src/utils/dishImage.js` 异步查找，就绪后显示。
+4. AI 返回 Markdown 格式的食谱，立即渲染在页面上；匹配的菜品照片通过 `src/utils/dishImage.ts` 异步查找，就绪后显示。
 5. 食谱会立即保存到历史记录——照片查找到后会补写进该条目；你可以收藏喜欢的食谱并随时查看。
 
 ## 技术栈
 
 ### 前端
 
+- **TypeScript** — 应用、组件与 Cloudflare Worker 全程使用严格类型（`npm run typecheck`）
 - **React 19** — UI 组件与 Hooks
 - **Vite** — 开发服务器与构建工具
 - **react-markdown** — 将 AI 返回的 Markdown 渲染为 HTML
 - **pinyin-pro** — 中文食材自动补全的拼音与首字母匹配（如输入 `qie` 或 `qr` 可匹配 `茄子`/`茄` 条目）；词典 chunk 仅在界面语言为中文时按需加载
-- **i18next + react-i18next** — 完整的国际化框架，支持浏览器语言检测；翻译文件位于 `src/utils/locales/{en,zh,es}/translation.js`
+- **i18next + react-i18next** — 完整的国际化框架，支持浏览器语言检测；翻译文件位于 `src/utils/locales/{en,zh,es}/translation.ts`
 
 ### 后端 / 基础设施
 
@@ -121,39 +123,41 @@ npm run preview
 
 ```
 ├── index.html                  # HTML 入口
-├── vite.config.js              # Vite 配置
+├── vite.config.ts              # Vite 配置
 ├── eslint.config.js            # ESLint 扁平配置
+├── tsconfig.json               # TypeScript 项目配置
 ├── styles/
 │   └── index.css               # 全局样式
 ├── src/
-│   ├── index.jsx               # React 挂载点
-│   ├── App.jsx                 # 根组件（历史/收藏弹窗状态）
-│   ├── ai.js                   # API 客户端（向 Worker 发起 fetch）
-│   ├── ingredients.js          # 三语自动补全食材列表
+│   ├── index.tsx               # React 挂载点
+│   ├── App.tsx                 # 根组件（历史/收藏弹窗状态）
+│   ├── types.ts                # 共享领域类型
+│   ├── ai.ts                   # API 客户端（向 Worker 发起 fetch）
+│   ├── ingredients.ts          # 三语自动补全食材列表
 │   └── utils/
-│       ├── dishImage.js         # 菜品照片查找（TheMealDB → Wikimedia Commons）
-│       ├── i18n.js             # i18next 初始化 + detectInputLanguage()
-│       ├── levenshtein.js      # Levenshtein 距离、相似度计算
-│       ├── pinyin.js           # 中文自动补全的拼音/首字母转换
-│       ├── useLocalStorage.js  # 基于 localStorage 的状态 Hook
+│       ├── dishImage.ts         # 菜品照片查找（TheMealDB → Wikimedia Commons）
+│       ├── i18n.ts             # i18next 初始化 + detectInputLanguage()
+│       ├── levenshtein.ts      # Levenshtein 距离、相似度计算
+│       ├── pinyin.ts           # 中文自动补全的拼音/首字母转换
+│       ├── useLocalStorage.ts  # 基于 localStorage 的状态 Hook
 │       └── locales/
-│           ├── en/translation.js   # 英文翻译
-│           ├── zh/translation.js   # 中文翻译
-│           └── es/translation.js   # 西班牙文翻译
+│           ├── en/translation.ts   # 英文翻译
+│           ├── zh/translation.ts   # 中文翻译
+│           └── es/translation.ts   # 西班牙文翻译
 ├── components/
-│   ├── Header.jsx              # Logo、标题、历史/收藏按钮
-│   ├── Main.jsx                # 食材表单、状态与食谱逻辑
-│   ├── IngredientsList.jsx     # 食材列表与"生成食谱"按钮
-│   ├── KittyRecipe.jsx         # 食谱渲染组件
-│   ├── Modal.jsx               # 共享无障碍弹窗组件（Escape、焦点圈禁、焦点还原）
-│   ├── RecipesModal.jsx         # 历史/收藏食谱弹窗
-│   ├── SavedLimitModal.jsx     # 收藏数量已满时的替换弹窗
-│   ├── RecipeViewer.jsx        # 全屏食谱查看弹窗
-│   ├── CelebrationEffect.jsx   # 彩带 + 猫咪表情包动画
-│   └── Icons.jsx               # 共享 SVG 图标
+│   ├── Header.tsx              # Logo、标题、历史/收藏按钮
+│   ├── Main.tsx                # 食材表单、状态与食谱逻辑
+│   ├── IngredientsList.tsx     # 食材列表与"生成食谱"按钮
+│   ├── KittyRecipe.tsx         # 食谱渲染组件
+│   ├── Modal.tsx               # 共享无障碍弹窗组件（Escape、焦点圈禁、焦点还原）
+│   ├── RecipesModal.tsx         # 历史/收藏食谱弹窗
+│   ├── SavedLimitModal.tsx     # 收藏数量已满时的替换弹窗
+│   ├── RecipeViewer.tsx        # 全屏食谱查看弹窗
+│   ├── CelebrationEffect.tsx   # 彩带 + 猫咪表情包动画
+│   └── Icons.tsx               # 共享 SVG 图标
 ├── worker/                     # Cloudflare Worker（API 代理）
-│   ├── worker.js               # Worker 逻辑：CORS、验证、Groq 调用
-│   ├── prompts.js              # 系统/用户提示词模板（英中西文）
+│   ├── worker.ts               # Worker 逻辑：CORS、验证、Groq 调用
+│   ├── prompts.ts              # 系统/用户提示词模板（英中西文）
 │   ├── wrangler.toml           # Wrangler 配置
 │   ├── .dev.vars               # 本地密钥（已 gitignore）
 │   └── .dev.vars.example       # 本地密钥模板
@@ -179,7 +183,7 @@ npm run preview
 
 AI 回复语言会优先根据食材文本判断：先看是否含 CJK 字符，再看是否含西班牙语专属字符，最后在西班牙语与英语食材词库之间投票。若食材无法识别或票数打平，则回退到界面语言。
 
-如需添加新语言，请在 `src/utils/locales/` 下添加翻译文件，在 `src/utils/i18n.js` 中注册，在 `src/ingredients.js` 中补充对应语言的食材列表，并更新 `worker/prompts.js` 中的提示词模板。
+如需添加新语言，请在 `src/utils/locales/` 下添加翻译文件，在 `src/utils/i18n.ts` 中注册，在 `src/ingredients.ts` 中补充对应语言的食材列表，并更新 `worker/prompts.ts` 中的提示词模板。
 
 ## 安全说明
 

@@ -2,20 +2,20 @@ import { useEffect, useRef, useMemo, useState } from "react"
 
 const COLORS = ["#D17557", "#F59E0B", "#10B981", "#3B82F6", "#8B5CF6", "#EC4899", "#EF4444"]
 
-const catMemeModules = import.meta.glob('../media/cat-meme/*.{png,jpg,jpeg,webp,gif}', {
+const catMemeModules = import.meta.glob<string>('../media/cat-meme/*.{png,jpg,jpeg,webp,gif}', {
   eager: true,
   import: 'default',
 })
-const CAT_IMAGES = Object.values(catMemeModules)
+const CAT_IMAGES: string[] = Object.values(catMemeModules)
 
-const CAT_BLOB_URLS = new Map()
+const CAT_BLOB_URLS = new Map<string, string>()
 const THUMB_SIZE = 160
 
-function preloadAndShrink(src, timeoutMs = 30000) {
+function preloadAndShrink(src: string, timeoutMs = 30000): Promise<void> {
   return new Promise((resolve) => {
     const img = new Image()
     let settled = false
-    const finish = (url) => {
+    const finish = (url: string | null) => {
       if (settled) return
       settled = true
       clearTimeout(timer)
@@ -30,6 +30,10 @@ function preloadAndShrink(src, timeoutMs = 30000) {
         canvas.width = THUMB_SIZE
         canvas.height = THUMB_SIZE
         const ctx = canvas.getContext("2d")
+        if (!ctx) {
+          finish(src)
+          return
+        }
         const scale = Math.min(THUMB_SIZE / img.naturalWidth, THUMB_SIZE / img.naturalHeight)
         const w = img.naturalWidth * scale
         const h = img.naturalHeight * scale
@@ -48,9 +52,9 @@ function preloadAndShrink(src, timeoutMs = 30000) {
   })
 }
 
-const catImagesReady = Promise.allSettled(CAT_IMAGES.map(preloadAndShrink)).then(() => CAT_BLOB_URLS)
+const catImagesReady: Promise<Map<string, string>> = Promise.allSettled(CAT_IMAGES.map(preloadAndShrink)).then(() => CAT_BLOB_URLS)
 
-function shuffle(arr) {
+function shuffle<T>(arr: T[]): T[] {
   const a = [...arr]
   for (let i = a.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1))
@@ -59,8 +63,30 @@ function shuffle(arr) {
   return a
 }
 
-function generateParticle(id, side, catImg) {
-  const type = catImg ? "cat" : "confetti"
+type ParticleType = "cat" | "confetti"
+type ParticleShape = "circle" | "square" | null
+type ParticleSide = "left" | "right"
+
+interface ParticleSpec {
+  id: number
+  type: ParticleType
+  x: number
+  y: number
+  delay: number
+  duration: number
+  rotation: number
+  size: number
+  color: string
+  catImg: string | null
+  shape: ParticleShape
+  drift: number
+  rise: number
+  apex: number
+  fadeStart: number
+}
+
+function generateParticle(id: number, side: ParticleSide, catImg: string | null): ParticleSpec {
+  const type: ParticleType = catImg ? "cat" : "confetti"
   const sideLeft = side === "left"
 
   const driftRange = 800 + Math.random() * 600
@@ -76,7 +102,7 @@ function generateParticle(id, side, catImg) {
   const rotation = (Math.random() > 0.5 ? 1 : -1) * (360 + Math.random() * 540)
   const size = type === "cat" ? 60 + Math.random() * 20 : 7 + Math.random() * 7
   const color = COLORS[Math.floor(Math.random() * COLORS.length)]
-  const shape = type === "confetti" ? (Math.random() > 0.5 ? "circle" : "square") : null
+  const shape: ParticleShape = type === "confetti" ? (Math.random() > 0.5 ? "circle" : "square") : null
 
   return {
     id, type, x, y, delay, duration, rotation, size, color, catImg, shape,
@@ -85,12 +111,12 @@ function generateParticle(id, side, catImg) {
 }
 
 // 用真实抛体公式采样出一整条连续轨迹，交给 WAAPI 逐点插值
-function buildTrajectoryKeyframes(p, fallBeyond) {
+function buildTrajectoryKeyframes(p: ParticleSpec, fallBeyond: number): Keyframe[] {
   const STEPS = 24
   const { rise, drift, apex, rotation } = p
   const a = (2 * rise) / (apex * apex)
 
-  const frames = []
+  const frames: Keyframe[] = []
   for (let i = 0; i <= STEPS; i++) {
     const t = i / STEPS
     const y = -(a * t * (apex - 0.5 * t)) - t * fallBeyond
@@ -106,8 +132,8 @@ function buildTrajectoryKeyframes(p, fallBeyond) {
   return frames
 }
 
-function Particle({ p }) {
-  const ref = useRef(null)
+function Particle({ p }: { p: ParticleSpec }) {
+  const ref = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
     const el = ref.current
@@ -116,14 +142,14 @@ function Particle({ p }) {
     const fallBeyond = window.innerHeight * 0.35
     const posFrames = buildTrajectoryKeyframes(p, fallBeyond)
 
-    const opacityFrames = [
+    const opacityFrames: Keyframe[] = [
       { opacity: 0, offset: 0 },
       { opacity: 1, offset: 0.06 },
       { opacity: 1, offset: p.fadeStart },
       { opacity: 0, offset: 1 },
     ]
 
-    const opts = {
+    const opts: KeyframeAnimationOptions = {
       duration: p.duration * 1000,
       delay: p.delay * 1000,
       fill: "forwards",
@@ -151,7 +177,7 @@ function Particle({ p }) {
         background: p.type === "confetti" ? p.color : "transparent",
       }}
     >
-      {p.type === "cat" && (
+      {p.type === "cat" && p.catImg && (
         <img
           src={CAT_BLOB_URLS.get(p.catImg) || p.catImg}
           alt=""
@@ -162,7 +188,7 @@ function Particle({ p }) {
   )
 }
 
-export default function CelebrationEffect({ minConfettiCount = 40 }) {
+export default function CelebrationEffect({ minConfettiCount = 40 }: { minConfettiCount?: number }) {
   const [catReady, setCatReady] = useState(false)
 
   useEffect(() => {
@@ -173,7 +199,7 @@ export default function CelebrationEffect({ minConfettiCount = 40 }) {
     return () => { active = false }
   }, [])
 
-  const particles = useMemo(() => {
+  const particles = useMemo<ParticleSpec[]>(() => {
     let id = 0
 
     // 每张猫图恰好一个名额，保证全部图片都会出现且只出现一次
@@ -186,14 +212,14 @@ export default function CelebrationEffect({ minConfettiCount = 40 }) {
 
     // 把猫图占位符和普通confetti占位符(null)合并后打乱，
     // 确保猫图随机分布在整个爆发中，而不是扎堆出现
-    const typeSequence = shuffle([
+    const typeSequence = shuffle<string | null>([
       ...shuffledCats,
-      ...Array(plainCount).fill(null),
+      ...Array<null>(plainCount).fill(null),
     ])
 
-    const items = []
+    const items: ParticleSpec[] = []
     for (let i = 0; i < total; i++) {
-      const side = i < total / 2 ? "left" : "right"
+      const side: ParticleSide = i < total / 2 ? "left" : "right"
       items.push(generateParticle(id++, side, typeSequence[i]))
     }
     return items

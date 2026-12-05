@@ -1,21 +1,41 @@
 import { useState, useMemo, memo } from "react"
+import type { FocusEvent, KeyboardEvent as ReactKeyboardEvent } from "react"
 import { CloseIcon, TrashIcon, EditIcon } from "./Icons"
 import Modal from "./Modal"
+import type { RecipeEntry, Translate } from "../src/types"
 
-function RecipesModal({ recipes, isHistory, savedLimit, onDelete, onViewRecipe, onUpdateTags, onRenameTag, onClose, t }) {
+interface RecipesModalProps {
+  recipes: RecipeEntry[]
+  isHistory: boolean
+  savedLimit: number
+  onDelete: (recipe: RecipeEntry) => void
+  onViewRecipe: (recipe: RecipeEntry) => void
+  onUpdateTags: (id: number, tags: string[]) => void
+  onRenameTag: (oldTag: string, newTag: string) => void
+  onClose: () => void
+  t: Translate
+}
+
+type DuplicateTagPrompt = {
+  recipeId: number
+  typedTag: string
+  existingTag: string
+} & ({ mode: "add" } | { mode: "rename"; oldTag: string })
+
+function RecipesModal({ recipes, isHistory, savedLimit, onDelete, onViewRecipe, onUpdateTags, onRenameTag, onClose, t }: RecipesModalProps) {
   const title = isHistory ? t("history") : t("savedRecipes")
   const emptyMessage = isHistory ? t("noHistory") : t("noSavedRecipes")
   const dateKey = isHistory ? "searchedOn" : "savedOn"
   const showTags = !isHistory
-  const [activeTags, setActiveTags] = useState([])
-  const [editingRecipeId, setEditingRecipeId] = useState(null)
-  const [editingTag, setEditingTag] = useState(null)
+  const [activeTags, setActiveTags] = useState<string[]>([])
+  const [editingRecipeId, setEditingRecipeId] = useState<number | null>(null)
+  const [editingTag, setEditingTag] = useState<string | null>(null)
   const [draftTag, setDraftTag] = useState("")
   const [tagRenameDraft, setTagRenameDraft] = useState("")
-  const [duplicateTagPrompt, setDuplicateTagPrompt] = useState(null)
+  const [duplicateTagPrompt, setDuplicateTagPrompt] = useState<DuplicateTagPrompt | null>(null)
 
   const allTags = useMemo(() => {
-    const seen = new Map()
+    const seen = new Map<string, string>()
     for (const recipe of recipes) {
       for (const tag of recipe.tags || []) {
         const trimmed = tag.trim()
@@ -35,18 +55,18 @@ function RecipesModal({ recipes, isHistory, savedLimit, onDelete, onViewRecipe, 
 
   const isEmptyFiltered = activeTags.length > 0 && tagFilteredRecipes.length === 0
 
-  function toggleTag(tag) {
+  function toggleTag(tag: string) {
     setActiveTags(prev => prev.includes(tag) ? prev.filter(t => t !== tag) : [...prev, tag])
   }
 
-  function startTagEditing(recipe, tag) {
+  function startTagEditing(recipe: RecipeEntry, tag?: string) {
     setEditingRecipeId(recipe.id)
     setEditingTag(tag ?? null)
     setTagRenameDraft(tag ?? "")
     if (!tag) setDraftTag("")
   }
 
-  function findExistingTag(tag, excludeKey) {
+  function findExistingTag(tag: string, excludeKey?: string): string | undefined {
     const key = tag.trim().toLowerCase()
     return recipes
       .flatMap(r => r.tags || [])
@@ -56,12 +76,12 @@ function RecipesModal({ recipes, isHistory, savedLimit, onDelete, onViewRecipe, 
       })
   }
 
-  function commitTag(recipe) {
+  function commitTag(recipe: RecipeEntry) {
     const tag = draftTag.trim()
     if (!tag) return
     const existingTag = findExistingTag(tag)
     if (existingTag) {
-      setDuplicateTagPrompt({ recipeId: recipe.id, typedTag: tag, existingTag: existingTag })
+      setDuplicateTagPrompt({ mode: "add", recipeId: recipe.id, typedTag: tag, existingTag })
       setDraftTag("")
       setEditingRecipeId(null)
       return
@@ -70,7 +90,7 @@ function RecipesModal({ recipes, isHistory, savedLimit, onDelete, onViewRecipe, 
     setDraftTag("")
   }
 
-  function commitTagRename(recipe, oldTag) {
+  function commitTagRename(recipe: RecipeEntry, oldTag: string) {
     const newTag = tagRenameDraft.trim()
     const oldKey = oldTag.trim().toLowerCase()
     if (!newTag || newTag === oldTag) {
@@ -80,7 +100,7 @@ function RecipesModal({ recipes, isHistory, savedLimit, onDelete, onViewRecipe, 
     }
     const existingTag = findExistingTag(newTag, oldKey)
     if (existingTag) {
-      setDuplicateTagPrompt({ mode: "rename", recipeId: recipe.id, typedTag: newTag, existingTag: existingTag, oldTag })
+      setDuplicateTagPrompt({ mode: "rename", recipeId: recipe.id, typedTag: newTag, existingTag, oldTag })
       setEditingTag(null)
       setTagRenameDraft("")
       return
@@ -91,7 +111,7 @@ function RecipesModal({ recipes, isHistory, savedLimit, onDelete, onViewRecipe, 
     setTagRenameDraft("")
   }
 
-  function handleKeyDown(e, onCommit) {
+  function handleKeyDown(e: ReactKeyboardEvent<HTMLElement>, onCommit: () => void) {
     if (e.key === "Enter") {
       e.preventDefault()
       onCommit()
@@ -105,18 +125,32 @@ function RecipesModal({ recipes, isHistory, savedLimit, onDelete, onViewRecipe, 
     }
   }
 
-  function handleTagKeyDown(e, recipe) {
+  function handleTagKeyDown(e: ReactKeyboardEvent<HTMLInputElement>, recipe: RecipeEntry) {
     handleKeyDown(e, () => commitTag(recipe))
   }
 
-  function handleRenameKeyDown(e, recipe, tag) {
+  function handleRenameKeyDown(e: ReactKeyboardEvent<HTMLInputElement>, recipe: RecipeEntry, tag: string) {
     handleKeyDown(e, () => commitTagRename(recipe, tag))
   }
 
-  function removeTag(recipe, tag) {
+  function removeTag(recipe: RecipeEntry, tag: string) {
     const key = tag.trim().toLowerCase()
     onUpdateTags(recipe.id, (recipe.tags || []).filter(x => x.trim().toLowerCase() !== key))
     setActiveTags(prev => prev.filter(t => t.toLowerCase() !== key))
+  }
+
+  function handleTagBlur(e: FocusEvent<HTMLInputElement>, recipe: RecipeEntry) {
+    const related = e.relatedTarget
+    if (related instanceof Element && related.closest(".tag-input")) return
+    commitTagRename(recipe, editingTag ?? "")
+    setEditingRecipeId(null)
+  }
+
+  function handleDraftBlur(e: FocusEvent<HTMLInputElement>, recipe: RecipeEntry) {
+    const related = e.relatedTarget
+    if (related instanceof Element && related.closest(".recipes-modal-item-tags")) return
+    commitTag(recipe)
+    setEditingRecipeId(null)
   }
 
   return (
@@ -203,11 +237,7 @@ function RecipesModal({ recipes, isHistory, savedLimit, onDelete, onViewRecipe, 
                             onChange={e => setTagRenameDraft(e.target.value)}
                             onClick={e => e.stopPropagation()}
                             onKeyDown={e => handleRenameKeyDown(e, recipe, tag)}
-                            onBlur={e => {
-                              if (e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest(".tag-input")) return
-                              commitTagRename(recipe, tag)
-                              setEditingRecipeId(null)
-                            }}
+                            onBlur={e => handleTagBlur(e, recipe)}
                             autoFocus
                           />
                         ) : (
@@ -238,11 +268,7 @@ function RecipesModal({ recipes, isHistory, savedLimit, onDelete, onViewRecipe, 
                           onChange={e => setDraftTag(e.target.value)}
                           onClick={e => e.stopPropagation()}
                           onKeyDown={e => handleTagKeyDown(e, recipe)}
-                          onBlur={e => {
-                            if (e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest(".recipes-modal-item-tags")) return
-                            commitTag(recipe)
-                            setEditingRecipeId(null)
-                          }}
+                          onBlur={e => handleDraftBlur(e, recipe)}
                           placeholder={t("addTagsPlaceholder")}
                           autoFocus
                         />
@@ -272,14 +298,14 @@ function RecipesModal({ recipes, isHistory, savedLimit, onDelete, onViewRecipe, 
         )}
       </Modal>
 
-    {duplicateTagPrompt && (
-      <Modal
-        overlayClassName="duplicate-prompt-overlay"
-        modalClassName="duplicate-prompt-modal"
-        ariaLabel={t("duplicateTagTitle")}
-        onClose={() => setDuplicateTagPrompt(null)}
-      >
-        <h3>{t("duplicateTagTitle")}</h3>
+      {duplicateTagPrompt && (
+        <Modal
+          overlayClassName="duplicate-prompt-overlay"
+          modalClassName="duplicate-prompt-modal"
+          ariaLabel={t("duplicateTagTitle")}
+          onClose={() => setDuplicateTagPrompt(null)}
+        >
+          <h3>{t("duplicateTagTitle")}</h3>
           <p>{t("duplicateTagMessage", { typed: duplicateTagPrompt.typedTag, existing: duplicateTagPrompt.existingTag })}</p>
           <div className="duplicate-prompt-actions">
             <button
@@ -291,7 +317,7 @@ function RecipesModal({ recipes, isHistory, savedLimit, onDelete, onViewRecipe, 
                   setActiveTags(prev => prev.map(t => t.trim().toLowerCase() === oldKey ? duplicateTagPrompt.existingTag : t))
                 } else {
                   const recipe = recipes.find(r => r.id === duplicateTagPrompt.recipeId)
-                  onUpdateTags(recipe.id, [...(recipe.tags || []), duplicateTagPrompt.existingTag])
+                  if (recipe) onUpdateTags(recipe.id, [...(recipe.tags || []), duplicateTagPrompt.existingTag])
                 }
                 setDuplicateTagPrompt(null)
               }}
@@ -302,8 +328,8 @@ function RecipesModal({ recipes, isHistory, savedLimit, onDelete, onViewRecipe, 
               {t("duplicateTagCancel")}
             </button>
           </div>
-      </Modal>
-    )}
+        </Modal>
+      )}
     </>
   )
 }

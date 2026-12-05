@@ -1,16 +1,17 @@
-import i18n from "i18next";
-import LanguageDetector from "i18next-browser-languagedetector";
-import { initReactI18next } from "react-i18next";
-import enTranslations from "./locales/en/translation";
-import zhTranslations from "./locales/zh/translation";
-import esTranslations from "./locales/es/translation";
-import INGREDIENTS from "../ingredients";
+import i18n from "i18next"
+import LanguageDetector from "i18next-browser-languagedetector"
+import { initReactI18next } from "react-i18next"
+import enTranslations from "./locales/en/translation"
+import zhTranslations from "./locales/zh/translation"
+import esTranslations from "./locales/es/translation"
+import INGREDIENTS from "../ingredients"
+import type { RecipeLanguage } from "../types"
 
 const resources = {
   ...enTranslations,
   ...zhTranslations,
   ...esTranslations,
-};
+}
 
 i18n
   .use(LanguageDetector)
@@ -22,12 +23,12 @@ i18n
     interpolation: {
       escapeValue: false,
     },
-  });
+  })
 
 const ES_ITEMS = INGREDIENTS.es.map(s => s.toLowerCase())
 const EN_ITEMS = INGREDIENTS.en.map(s => s.toLowerCase())
 
-export function detectInputLanguage(textArr, uiLanguage = "en") {
+export function detectInputLanguage(textArr: string[], uiLanguage = "en"): RecipeLanguage {
   const combined = textArr.join(" ")
   if (/[\u4e00-\u9fff]/.test(combined)) return "zh"
   if (/[ñáéíóúü]/.test(combined)) return "es"

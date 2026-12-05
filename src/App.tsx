@@ -4,7 +4,7 @@ import Header from "../components/Header"
 import Main from "../components/Main"
 import i18n from "./utils/i18n"
 
-export default function App () {
+export default function App() {
   const [isRecipesModalOpen, setIsRecipesModalOpen] = useState(false)
   const [isHistory, setIsHistory] = useState(true)
   const { t } = useTranslation()
@@ -12,7 +12,7 @@ export default function App () {
   useEffect(() => {
     document.documentElement.lang = i18n.language
     document.title = t("appTitle")
-    const handleLanguageChanged = (lng) => {
+    const handleLanguageChanged = (lng: string) => {
       document.documentElement.lang = lng
       document.title = t("appTitle")
     }
