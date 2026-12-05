@@ -1,4 +1,4 @@
-export function normalizeMarkdown(str) {
+export function normalizeMarkdown(str: string): string {
   if (!str) return str
   return String(str)
     .replace(/\\n/g, "\n")

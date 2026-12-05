@@ -1,4 +1,9 @@
-export function CloseIcon({ size = 20 }) {
+interface IconProps {
+  size?: number
+  filled?: boolean
+}
+
+export function CloseIcon({ size = 20 }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <line x1="18" y1="6" x2="6" y2="18" />
@@ -7,7 +12,7 @@ export function CloseIcon({ size = 20 }) {
   )
 }
 
-export function TrashIcon({ size = 16 }) {
+export function TrashIcon({ size = 16 }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <polyline points="3 6 5 6 21 6" />
@@ -16,7 +21,7 @@ export function TrashIcon({ size = 16 }) {
   )
 }
 
-export function BookmarkIcon({ size = 20, filled = false }) {
+export function BookmarkIcon({ size = 20, filled = false }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill={filled ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
@@ -24,7 +29,7 @@ export function BookmarkIcon({ size = 20, filled = false }) {
   )
 }
 
-export function EditIcon({ size = 14 }) {
+export function EditIcon({ size = 16 }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z" />
@@ -32,7 +37,7 @@ export function EditIcon({ size = 14 }) {
   )
 }
 
-export function RefreshIcon({ size = 16 }) {
+export function RefreshIcon({ size = 16 }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <polyline points="23 4 23 10 17 10" />
@@ -41,7 +46,7 @@ export function RefreshIcon({ size = 16 }) {
   )
 }
 
-export function DownloadIcon({ size = 16 }) {
+export function DownloadIcon({ size = 16 }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
@@ -51,7 +56,7 @@ export function DownloadIcon({ size = 16 }) {
   )
 }
 
-export function ShareIcon({ size = 16 }) {
+export function ShareIcon({ size = 16 }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <circle cx="18" cy="5" r="3" />
