@@ -1,4 +1,4 @@
-export function levenshteinDistance(a, b) {
+export function levenshteinDistance(a: string, b: string): number {
   const m = a.length
   const n = b.length
   if (m === 0) return n
@@ -20,13 +20,13 @@ export function levenshteinDistance(a, b) {
   return prev[n]
 }
 
-export function similarity(a, b) {
+export function similarity(a: string, b: string): number {
   const maxLen = Math.max(a.length, b.length)
   if (maxLen === 0) return 1
   return 1 - levenshteinDistance(a, b) / maxLen
 }
 
-export function isSimilarEnough(a, b, threshold = 0.8) {
+export function isSimilarEnough(a: string, b: string, threshold = 0.8): boolean {
   if (!a || !b) return false
   const minLen = Math.min(a.length, b.length)
   const maxLen = Math.max(a.length, b.length)

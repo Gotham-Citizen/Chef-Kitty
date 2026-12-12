@@ -1,12 +1,21 @@
 import { useEffect, useRef } from "react"
+import type { ReactNode } from "react"
 
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
-const modalStack = []
+const modalStack: object[] = []
 
-export default function Modal({ onClose, overlayClassName = "", modalClassName = "", ariaLabel, children }) {
-  const panelRef = useRef(null)
+interface ModalProps {
+  onClose: () => void
+  overlayClassName?: string
+  modalClassName?: string
+  ariaLabel?: string
+  children: ReactNode
+}
+
+export default function Modal({ onClose, overlayClassName = "", modalClassName = "", ariaLabel, children }: ModalProps) {
+  const panelRef = useRef<HTMLDivElement | null>(null)
   const closeRef = useRef(onClose)
 
   useEffect(() => {
@@ -14,18 +23,20 @@ export default function Modal({ onClose, overlayClassName = "", modalClassName =
   }, [onClose])
 
   useEffect(() => {
-    const panel = panelRef.current
+    const panelEl = panelRef.current
+    if (!panelEl) return
+    const panel: HTMLDivElement = panelEl
     const token = {}
     modalStack.push(token)
     const previousFocus = document.activeElement
     panel.focus()
 
-    function getFocusableElements() {
-      return Array.from(panel.querySelectorAll(FOCUSABLE_SELECTOR))
+    function getFocusableElements(): HTMLElement[] {
+      return Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR))
         .filter(el => el.getClientRects().length > 0)
     }
 
-    function handleKeyDown(e) {
+    function handleKeyDown(e: KeyboardEvent) {
       if (e.defaultPrevented) return
       if (modalStack[modalStack.length - 1] !== token) return
 
@@ -41,7 +52,7 @@ export default function Modal({ onClose, overlayClassName = "", modalClassName =
         }
         const first = focusable[0]
         const last = focusable[focusable.length - 1]
-        let target = null
+        let target: HTMLElement | null = null
         if (!panel.contains(document.activeElement)) {
           target = e.shiftKey ? last : first
         } else if (e.shiftKey && (document.activeElement === first || document.activeElement === panel)) {
@@ -61,7 +72,7 @@ export default function Modal({ onClose, overlayClassName = "", modalClassName =
       document.removeEventListener("keydown", handleKeyDown)
       const index = modalStack.indexOf(token)
       if (index > -1) modalStack.splice(index, 1)
-      if (previousFocus && typeof previousFocus.focus === "function") previousFocus.focus()
+      if (previousFocus instanceof HTMLElement) previousFocus.focus()
     }
   }, [])
 

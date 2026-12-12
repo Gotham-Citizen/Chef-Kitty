@@ -1,4 +1,6 @@
-﻿export const SYSTEM_PROMPT_TEMPLATES = {
+﻿import type { RecipeLanguage } from "../src/types"
+
+export const SYSTEM_PROMPT_TEMPLATES: Record<RecipeLanguage, () => string> = {
   en: () =>
     `You are an assistant that receives a list of ingredients that a user has and suggests a recipe they could make with some or all of those ingredients. You don't need to use every ingredient they mention in your recipe. The recipe can include additional ingredients they didn't mention, but try not to include too many extra ingredients. Format the recipe in markdown to make it easier to render to a web page.
 
@@ -29,25 +31,25 @@ FORMATO DE RESPUESTA: Responde con un objeto JSON con tres campos: "recipe", "di
 REGLA DE IDIOMA: Tu respuesta COMPLETA debe estar escrita en español, sin excepción. Prohibido escribir en inglés o mezclar idiomas. El título, la lista de ingredientes, los pasos y las notas deben estar íntegramente en español.`,
 }
 
-export const EXISTING_DISH_TEMPLATES = {
-  en: (existingDishes) =>
+export const EXISTING_DISH_TEMPLATES: Record<RecipeLanguage, (existingDishes: string[]) => string> = {
+  en: (existingDishes: string[]) =>
     `\n\nThe following dishes have already been suggested for these ingredients: ${existingDishes.join(', ')}. You MUST suggest a DIFFERENT dish that is NOT in this list. Do not repeat any of these dishes or similar variations.\n\nEven if the existing dish names are in another language, your new recipe MUST be entirely in English.`,
-  zh: (existingDishes) =>
+  zh: (existingDishes: string[]) =>
     `\n\n以下菜品已针对这些食材被推荐过：${existingDishes.join('、')}。你必须推荐一个不在这份清单中的不同菜品。不要重复这些菜品或类似的变体。\n\n即使已有菜品名称是用其他语言写的，你的新食谱也必须全部用简体中文撰写。禁止出现任何英文单词或英文字母；单位可以使用 g、ml、tbsp 等英文单位或中文单位（克、毫升、汤匙等），但禁止使用 "tsp"，请用「小勺」或「茶匙」代替。`,
-  es: (existingDishes) =>
+  es: (existingDishes: string[]) =>
     `\n\nLos siguientes platos ya han sido sugeridos para estos ingredientes: ${existingDishes.join(', ')}. DEBES sugerir un plato DIFERENTE que no esté en esta lista. No repitas estos platos ni variaciones similares.\n\nAunque los nombres de platos existentes estén en otro idioma, tu nueva receta debe estar íntegramente en español, sin palabras en inglés.`,
 }
 
-export const USER_MESSAGE_TEMPLATES = {
-  en: (ingredients) =>
+export const USER_MESSAGE_TEMPLATES: Record<RecipeLanguage, (ingredients: string[]) => string> = {
+  en: (ingredients: string[]) =>
     `I have ${ingredients.join(', ')}. Give me a recipe you'd recommend I make!
 
 IMPORTANT: Write the entire recipe in English. Do not use any other language.`,
-  zh: (ingredients) =>
+  zh: (ingredients: string[]) =>
     `我有${ingredients.join('、')}。推荐一个你能用这些食材做的食谱！
 
 重要：请用简体中文写完整食谱。禁止出现任何英文单词或英文字母；单位可以使用 g、ml、tbsp 等英文单位或中文单位（克、毫升、汤匙等），但禁止使用 "tsp"，请用「小勺」或「茶匙」代替。标题、食材、步骤、备注全部用中文。`,
-  es: (ingredients) =>
+  es: (ingredients: string[]) =>
     `Tengo ${ingredients.join(', ')}. ¡Recomiéndame una receta que pueda preparar con estos ingredientes!
 
 IMPORTANTE: Escribe la receta completa en español. No uses inglés ni mezcles idiomas.`,

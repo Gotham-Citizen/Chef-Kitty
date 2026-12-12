@@ -1,3 +1,39 @@
+/* Design tokens — 8pt spacing scale, radii, layout, z-index.
+   Breakpoints (CSS custom properties cannot be used inside @media):
+   mobile ≤640px, tablet 641–1023px, desktop ≥1024px. */
+:root {
+    /* 8pt spacing scale */
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 20px;
+    --space-6: 24px;
+    --space-8: 32px;
+    --space-10: 40px;
+    --space-12: 48px;
+
+    /* radius scale */
+    --radius-sm: 4px;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --radius-pill: 999px;
+
+    /* layout */
+    --container-max: 900px;
+    --header-height: 80px;
+    --header-height-mobile: 60px;
+    --modal-max-height: 85vh;
+
+    /* z-index scale */
+    --z-dropdown: 100;
+    --z-modal: 300;
+    --z-modal-prompt: 400;
+    --z-viewer: 500;
+    --z-modal-alert: 600;
+    --z-celebration: 999;
+}
+
 * {
     box-sizing: border-box;
 }
@@ -10,21 +46,21 @@ body {
 }
 
 header {
-    display: flex;
-    justify-content: center;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
     align-items: center;
-    gap: 6px;
-    height: 80px;
+    height: var(--header-height);
+    padding: 0 var(--space-6);
     background-color: white;
     box-shadow: 0px 1px 3px 0px rgba(0, 0, 0, 0.10), 0px 1px 2px 0px rgba(0, 0, 0, 0.06);
-    position: relative;
 }
 
 .header-center {
+    grid-column: 2;
+    justify-self: center;
     display: flex;
     align-items: center;
-    gap: 6px;
-    margin-left: -33px;
+    gap: var(--space-2);
 }
 
 .header-center > img {
@@ -38,22 +74,20 @@ header {
 }
 
 .header-actions {
-    position: absolute;
-    right: 24px;
-    top: 50%;
-    transform: translateY(-50%);
+    grid-column: 3;
+    justify-self: end;
     display: flex;
-    gap: 8px;
+    gap: var(--space-2);
 }
 
 .header-action-btn {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--space-2);
     background: none;
     border: 1px solid #D1D5DB;
-    border-radius: 6px;
-    padding: 8px 14px;
+    border-radius: var(--radius-md);
+    padding: var(--space-2) var(--space-4);
     color: #475467;
     cursor: pointer;
     font-family: Inter, sans-serif;
@@ -68,16 +102,16 @@ header {
 }
 
 main {
-    padding: 30px 30px 10px;
-    max-width: 900px;
+    padding: var(--space-8) var(--space-8) var(--space-2);
+    max-width: var(--container-max);
     margin: 0 auto;
 }
 
 .add-ingredient-form {
     display: flex;
     justify-content: center;
-    gap: 12px;
-    min-height: 48px;
+    gap: var(--space-3);
+    min-height: var(--space-12);
 }
 
 .input-wrapper {
@@ -89,9 +123,9 @@ main {
 
 .input-wrapper > input {
     font-size: 1.05rem;
-    border-radius: 6px;
+    border-radius: var(--radius-md);
     border: 1px solid #D1D5DB;
-    padding: 12px 16px;
+    padding: var(--space-3) var(--space-4);
     box-shadow: 0px 1px 2px 0px rgba(0, 0, 0, 0.05);
     width: 100%;
 }
@@ -103,18 +137,18 @@ main {
     right: 0;
     background: white;
     border: 1px solid #D1D5DB;
-    border-radius: 6px;
+    border-radius: var(--radius-md);
     box-shadow: 0px 4px 12px rgba(0, 0, 0, 0.1);
-    max-height: 250px;
+    max-height: 240px;
     overflow-y: auto;
-    z-index: 100;
+    z-index: var(--z-dropdown);
     list-style: none;
-    padding: 4px 0;
-    margin: 4px 0 0 0;
+    padding: var(--space-1) 0;
+    margin: var(--space-1) 0 0 0;
 }
 
 .suggestions-dropdown li {
-    padding: 10px 16px;
+    padding: var(--space-3) var(--space-4);
     cursor: pointer;
     font-size: 0.95rem;
     color: #475467;
@@ -127,26 +161,32 @@ main {
 
 .add-ingredient-form > button {
     font-family: Inter, sans-serif;
-    border-radius: 6px;
+    border-radius: var(--radius-md);
     border: none;
     background-color: #141413;
     color: #FAFAF8;
     width: 150px;
+    padding: var(--space-3) var(--space-4);
     font-size: 0.9rem;
     font-weight: 500;
 }
 
 .add-ingredient-form > button::before {
     content: "+";
-    margin-right: 5px;
+    margin-right: var(--space-1);
+}
+
+.ingredients-section > h2,
+.suggested-recipe-container > h2 {
+    margin: var(--space-4) 0;
 }
 
 ul.ingredients-list {
-    margin-bottom: 48px;
+    margin-bottom: var(--space-12);
 }
 
 .ingredients-section.with-recipe ul.ingredients-list {
-    margin-bottom: 12px;
+    margin-bottom: var(--space-3);
 }
 
 ul.ingredients-list > li {
@@ -154,7 +194,7 @@ ul.ingredients-list > li {
     line-height: 28px;
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-2);
 }
 
 ul.ingredients-list > li::before {
@@ -170,8 +210,8 @@ ul.ingredients-list > li::before {
     cursor: pointer;
     font-size: 0.875rem;
     font-weight: 875;
-    padding: 2px 6px;
-    border-radius: 4px;
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-sm);
 }
 
 .remove-ingredient-btn:hover {
@@ -179,12 +219,12 @@ ul.ingredients-list > li::before {
 }
 
 .min-ingredients-hint {
-    border-radius: 8px;
+    border-radius: var(--radius-md);
     background: #F0EFEB;
     color: #6B7280;
     font-size: 0.875rem;
     line-height: 20px;
-    padding: 10px 28px;
+    padding: var(--space-3) var(--space-6);
     margin: 0;
 }
 
@@ -192,18 +232,20 @@ ul.ingredients-list > li::before {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    border-radius: 8px;
+    border-radius: var(--radius-md);
     background: #F0EFEB;
-    padding: 10px 28px;
+    padding: var(--space-3) var(--space-6);
 }
 
 .get-recipe-container h3 {
+    margin: 0 0 var(--space-1);
     font-size: 1.125rem;
     font-weight: 500;
     line-height: 24px;
 }
 
 .get-recipe-container p {
+    margin: 0;
     color: #6B7280;
     font-size: 0.875rem;
     line-height: 20px;
@@ -211,11 +253,11 @@ ul.ingredients-list > li::before {
 
 .get-recipe-container button {
     border: none;
-    border-radius: 6px;
+    border-radius: var(--radius-md);
     background: #D17557;
     box-shadow: 0px 1px 2px 0px rgba(0, 0, 0, 0.05);
     color: #FAFAF8;
-    padding: 9px 17px;
+    padding: var(--space-2) var(--space-4);
     font-family: Inter, sans-serif;
     font-size: 0.875rem;
     cursor: pointer;
@@ -234,22 +276,26 @@ ul.ingredients-list > li::before {
 }
 
 .suggested-recipe-container ul li, .suggested-recipe-container ol li {
-    margin-bottom: 8px;
+    margin-bottom: var(--space-2);
 }
 
 .loading-container {
     text-align: center;
-    padding: 24px;
+    padding: var(--space-6);
     color: #6B7280;
     font-style: italic;
+}
+
+.loading-container p {
+    margin: 0;
 }
 
 .error-container {
     background: #FEF2F2;
     border: 1px solid #FECACA;
-    border-radius: 8px;
-    padding: 16px 24px;
-    margin-top: 16px;
+    border-radius: var(--radius-md);
+    padding: var(--space-4) var(--space-6);
+    margin-top: var(--space-4);
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -263,32 +309,31 @@ ul.ingredients-list > li::before {
 .error-container button {
     background: none;
     border: 1px solid #B91C1C;
-    border-radius: 6px;
+    border-radius: var(--radius-md);
     color: #B91C1C;
     cursor: pointer;
-    padding: 4px 12px;
+    padding: var(--space-1) var(--space-3);
     font-family: Inter, sans-serif;
     font-size: 0.875rem;
 }
 
 .recipe-section {
-    margin-top: 16px;
+    margin-top: var(--space-4);
 }
 
 .save-recipe-btn {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--space-2);
     border: none;
-    border-radius: 6px;
+    border-radius: var(--radius-md);
     background: #D17557;
     color: #FAFAF8;
-    padding: 10px 20px;
+    padding: var(--space-3) var(--space-5);
     font-family: Inter, sans-serif;
     font-size: 0.9rem;
     font-weight: 500;
     cursor: pointer;
-    margin-top: 16px;
     transition: background 0.15s;
 }
 
@@ -302,52 +347,37 @@ ul.ingredients-list > li::before {
     max-width: 480px;
     max-height: 320px;
     object-fit: cover;
-    border-radius: 10px;
-    margin: 0 0 16px;
+    border-radius: var(--radius-md);
+    margin: 0 0 var(--space-4);
 }
 
 .recipe-viewer-photo {
     display: block;
     width: 100%;
-    max-height: 340px;
+    max-height: 320px;
     object-fit: cover;
-    border-radius: 10px;
-    margin: 0 0 20px;
+    border-radius: var(--radius-md);
+    margin: 0 0 var(--space-5);
 }
 
-.recipe-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 10px;
-    margin-top: 16px;
-}
-
-.recipe-actions .save-recipe-btn {
-    margin-top: 0;
-}
-
+.recipe-actions,
 .recipe-viewer-actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 10px;
-    margin-top: 16px;
-}
-
-.recipe-viewer-actions .save-recipe-btn {
-    margin-top: 0;
+    gap: var(--space-3);
+    margin-top: var(--space-4);
 }
 
 .recipe-action-btn {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--space-2);
     border: 1px solid #D1D5DB;
-    border-radius: 6px;
+    border-radius: var(--radius-md);
     background: white;
     color: #475467;
-    padding: 10px 20px;
+    padding: var(--space-3) var(--space-5);
     font-family: Inter, sans-serif;
     font-size: 0.9rem;
     font-weight: 500;
@@ -383,16 +413,16 @@ ul.ingredients-list > li::before {
     display: flex;
     align-items: center;
     justify-content: center;
-    z-index: 300;
-    padding: 20px;
+    z-index: var(--z-modal);
+    padding: var(--space-5);
 }
 
 .recipes-modal {
     background: white;
-    border-radius: 12px;
+    border-radius: var(--radius-lg);
     width: 100%;
     max-width: 560px;
-    max-height: 80vh;
+    max-height: var(--modal-max-height);
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -404,7 +434,7 @@ ul.ingredients-list > li::before {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 20px 24px 12px;
+    padding: var(--space-5) var(--space-6) var(--space-3);
     border-bottom: 1px solid #F0EFEB;
 }
 
@@ -418,7 +448,7 @@ ul.ingredients-list > li::before {
 .recipes-modal-title {
     display: flex;
     align-items: baseline;
-    gap: 8px;
+    gap: var(--space-2);
 }
 
 .recipes-modal-subtitle {
@@ -432,8 +462,8 @@ ul.ingredients-list > li::before {
     border: none;
     color: #9CA3AF;
     cursor: pointer;
-    padding: 4px;
-    border-radius: 4px;
+    padding: var(--space-1);
+    border-radius: var(--radius-sm);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -445,7 +475,7 @@ ul.ingredients-list > li::before {
 }
 
 .recipes-modal-empty {
-    padding: 48px 24px;
+    padding: var(--space-12) var(--space-6);
     text-align: center;
     color: #9CA3AF;
     margin: 0;
@@ -453,7 +483,7 @@ ul.ingredients-list > li::before {
 
 .recipes-modal-list {
     list-style: none;
-    padding: 8px 0;
+    padding: var(--space-2) 0;
     margin: 0;
     overflow-y: auto;
     flex: 1;
@@ -463,11 +493,10 @@ ul.ingredients-list > li::before {
 .recipes-modal-item {
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 12px 24px;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-6);
     cursor: pointer;
     transition: background 0.12s;
-    border-left: 3px solid transparent;
 }
 
 .recipes-modal-item:hover {
@@ -482,7 +511,7 @@ ul.ingredients-list > li::before {
 .recipes-modal-item-ingredients-row {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-2);
     min-width: 0;
 }
 
@@ -499,7 +528,7 @@ ul.ingredients-list > li::before {
 .recipes-modal-item-date {
     font-size: 0.8rem;
     color: #9CA3AF;
-    margin-top: 2px;
+    margin-top: var(--space-1);
 }
 
 .delete-recipe-btn {
@@ -507,8 +536,8 @@ ul.ingredients-list > li::before {
     border: none;
     color: #D1D5DB;
     cursor: pointer;
-    padding: 6px;
-    border-radius: 4px;
+    padding: var(--space-2);
+    border-radius: var(--radius-sm);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -524,22 +553,22 @@ ul.ingredients-list > li::before {
 .recipes-modal-filter {
     display: flex;
     align-items: center;
-    padding: 10px 24px;
+    padding: var(--space-3) var(--space-6);
     border-bottom: 1px solid #F0EFEB;
 }
 
 .recipes-modal-filter-chips {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: var(--space-2);
 }
 
 .tag-chip {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-    padding: 4px 10px;
-    border-radius: 999px;
+    gap: var(--space-1);
+    padding: var(--space-1) var(--space-3);
+    border-radius: var(--radius-pill);
     border: 1px solid #E5E4E0;
     background: #FAFAF8;
     color: #475467;
@@ -568,8 +597,8 @@ ul.ingredients-list > li::before {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
-    margin-top: 6px;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
 }
 
 .tag-remove {
@@ -579,15 +608,18 @@ ul.ingredients-list > li::before {
     cursor: pointer;
     font-size: 0.95rem;
     line-height: 1;
-    padding: 0 0 0 2px;
+    padding: var(--space-1);
+    min-width: var(--space-6);
+    min-height: var(--space-6);
+    justify-content: center;
     display: inline-flex;
     align-items: center;
 }
 
 .tag-input {
     border: 1px solid #E5E4E0;
-    border-radius: 999px;
-    padding: 4px 10px;
+    border-radius: var(--radius-pill);
+    padding: var(--space-1) var(--space-3);
     font-family: Inter, sans-serif;
     font-size: 0.75rem;
     color: #141413;
@@ -604,8 +636,8 @@ ul.ingredients-list > li::before {
     border: none;
     color: #9CA3AF;
     cursor: pointer;
-    padding: 4px;
-    border-radius: 4px;
+    padding: var(--space-2);
+    border-radius: var(--radius-sm);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -624,29 +656,29 @@ ul.ingredients-list > li::before {
     display: flex;
     align-items: center;
     justify-content: center;
-    z-index: 400;
-    padding: 20px;
+    z-index: var(--z-modal-prompt);
+    padding: var(--space-5);
 }
 
 .duplicate-prompt-modal {
     background: white;
-    border-radius: 12px;
+    border-radius: var(--radius-lg);
     width: 100%;
     max-width: 420px;
-    padding: 28px 32px;
+    padding: var(--space-6) var(--space-8);
     box-shadow: 0px 20px 60px rgba(0, 0, 0, 0.2);
     text-align: center;
 }
 
 .duplicate-prompt-modal h3 {
-    margin: 0 0 8px;
+    margin: 0 0 var(--space-2);
     font-size: 1.15rem;
     font-weight: 600;
     color: #141413;
 }
 
 .duplicate-prompt-modal p {
-    margin: 0 0 24px;
+    margin: 0 0 var(--space-6);
     color: #6B7280;
     font-size: 0.9rem;
     line-height: 1.4;
@@ -654,16 +686,16 @@ ul.ingredients-list > li::before {
 
 .duplicate-prompt-actions {
     display: flex;
-    gap: 12px;
+    gap: var(--space-3);
     justify-content: center;
 }
 
 .duplicate-btn-primary {
     border: none;
-    border-radius: 6px;
+    border-radius: var(--radius-md);
     background: #D17557;
     color: #FAFAF8;
-    padding: 10px 20px;
+    padding: var(--space-3) var(--space-5);
     font-family: Inter, sans-serif;
     font-size: 0.875rem;
     font-weight: 500;
@@ -677,10 +709,10 @@ ul.ingredients-list > li::before {
 
 .duplicate-btn-secondary {
     border: 1px solid #D1D5DB;
-    border-radius: 6px;
+    border-radius: var(--radius-md);
     background: white;
     color: #475467;
-    padding: 10px 20px;
+    padding: var(--space-3) var(--space-5);
     font-family: Inter, sans-serif;
     font-size: 0.875rem;
     font-weight: 500;
@@ -700,33 +732,33 @@ ul.ingredients-list > li::before {
     display: flex;
     align-items: center;
     justify-content: center;
-    z-index: 400;
-    padding: 20px;
+    z-index: var(--z-modal-alert);
+    padding: var(--space-5);
 }
 
 .saved-limit-modal {
     background: white;
-    border-radius: 12px;
+    border-radius: var(--radius-lg);
     width: 100%;
     max-width: 600px;
-    max-height: 90vh;
+    max-height: var(--modal-max-height);
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    padding: 28px 32px;
+    padding: var(--space-6) var(--space-8);
     box-shadow: 0px 20px 60px rgba(0, 0, 0, 0.2);
     text-align: center;
 }
 
 .saved-limit-modal h3 {
-    margin: 0 0 8px;
+    margin: 0 0 var(--space-2);
     font-size: 1.15rem;
     font-weight: 600;
     color: #141413;
 }
 
 .saved-limit-modal p {
-    margin: 0 0 24px;
+    margin: 0 0 var(--space-6);
     color: #6B7280;
     font-size: 0.9rem;
     line-height: 1.4;
@@ -735,14 +767,14 @@ ul.ingredients-list > li::before {
 
 .saved-limit-actions {
     display: flex;
-    gap: 12px;
+    gap: var(--space-3);
     justify-content: center;
 }
 
 .saved-limit-list {
     list-style: none;
     padding: 0;
-    margin: 0 0 24px;
+    margin: 0 0 var(--space-6);
     text-align: left;
     overflow-y: auto;
     flex: 1;
@@ -752,8 +784,8 @@ ul.ingredients-list > li::before {
 .saved-limit-item {
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 12px 8px;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-6);
     border-bottom: 1px solid #F0EFEB;
 }
 
@@ -777,7 +809,7 @@ ul.ingredients-list > li::before {
 .saved-limit-item-date {
     font-size: 0.8rem;
     color: #9CA3AF;
-    margin-top: 2px;
+    margin-top: var(--space-1);
 }
 
 .recipe-viewer-overlay {
@@ -787,16 +819,15 @@ ul.ingredients-list > li::before {
     display: flex;
     align-items: center;
     justify-content: center;
-    z-index: 500;
-    padding: 20px;
+    z-index: var(--z-viewer);
+    padding: var(--space-5);
 }
 
 .recipe-viewer-modal {
     background: white;
-    border-radius: 12px;
+    border-radius: var(--radius-lg);
     width: 100%;
     max-width: 700px;
-    max-height: 85vh;
     overflow: hidden;
     position: relative;
     box-shadow: 0px 20px 60px rgba(0, 0, 0, 0.25);
@@ -804,14 +835,14 @@ ul.ingredients-list > li::before {
 
 .recipe-viewer-close {
     position: absolute;
-    top: 16px;
-    right: 16px;
+    top: var(--space-4);
+    right: var(--space-4);
     background: none;
     border: none;
     color: #9CA3AF;
     cursor: pointer;
-    padding: 4px;
-    border-radius: 4px;
+    padding: var(--space-2);
+    border-radius: var(--radius-sm);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -824,12 +855,12 @@ ul.ingredients-list > li::before {
 }
 
 .recipe-viewer-content {
-    padding: 32px 40px;
+    padding: var(--space-8) var(--space-10);
     color: #475467;
     line-height: 28px;
     font-size: 1.125rem;
     font-weight: 400;
-    max-height: 85vh;
+    max-height: var(--modal-max-height);
     overflow-y: auto;
 }
 
@@ -844,14 +875,14 @@ ul.ingredients-list > li::before {
     display: flex;
     align-items: center;
     justify-content: flex-start;
-    gap: 10px;
-    margin-bottom: 16px;
+    gap: var(--space-3);
+    margin-bottom: var(--space-4);
 }
 
 .recipe-viewer-saved {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--space-2);
     color: #16a34a;
     font-size: 1rem;
     font-weight: 500;
@@ -860,18 +891,17 @@ ul.ingredients-list > li::before {
 
 .recipe-viewer-content ul li,
 .recipe-viewer-content ol li {
-    margin-bottom: 8px;
+    margin-bottom: var(--space-2);
 }
 
 .recipe-viewer-loading {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 10px;
+    gap: var(--space-3);
     color: #9CA3AF;
     font-size: 1rem;
-    padding: 48px 0;
-    min-height: 120px;
+    padding: var(--space-12) 0;
 }
 
 .recipe-viewer-spinner {
@@ -891,7 +921,7 @@ ul.ingredients-list > li::before {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  z-index: 999;
+  z-index: var(--z-celebration);
   overflow: hidden;
 }
 
@@ -948,22 +978,21 @@ ul.ingredients-list > li::before {
   }
 }
 
+/* Tablet: softens the desktop→mobile padding cliff (main gutters 24px, viewer 24px/32px) */
+@media (max-width: 1023px) {
+    main {
+        padding: var(--space-6) var(--space-6) var(--space-2);
+    }
+
+    .recipe-viewer-content {
+        padding: var(--space-6) var(--space-8);
+    }
+}
+
 @media (max-width: 640px) {
-    html, body {
-        overflow-x: clip;
-    }
-
     header {
-        gap: 4px;
-        height: 60px;
-        padding: 0 12px;
-    }
-
-    .header-center {
-        position: absolute;
-        left: 50%;
-        transform: translateX(-50%);
-        margin-left: 0;
+        height: var(--header-height-mobile);
+        padding: 0 var(--space-3);
     }
 
     .header-center > img {
@@ -974,24 +1003,20 @@ ul.ingredients-list > li::before {
         font-size: 1.1rem;
     }
 
-    .header-actions {
-        right: 12px;
-    }
-
     .action-label {
         display: none;
     }
 
     .header-action-btn {
-        padding: 8px 10px;
+        padding: var(--space-2);
     }
 
     main {
-        padding: 16px 16px 10px;
+        padding: var(--space-4) var(--space-4) var(--space-2);
     }
 
     .add-ingredient-form {
-        gap: 8px;
+        gap: var(--space-2);
     }
 
     .input-wrapper {
@@ -1000,7 +1025,6 @@ ul.ingredients-list > li::before {
 
     .add-ingredient-form > button {
         width: auto;
-        padding: 0 16px;
         white-space: nowrap;
     }
 
@@ -1008,26 +1032,26 @@ ul.ingredients-list > li::before {
         flex-direction: column;
         align-items: stretch;
         justify-content: flex-start;
-        gap: 12px;
+        gap: var(--space-3);
     }
 
     .error-container {
         flex-direction: column;
         align-items: flex-start;
         justify-content: flex-start;
-        gap: 8px;
+        gap: var(--space-2);
     }
 
     .recipes-modal-overlay,
     .duplicate-prompt-overlay,
     .saved-limit-overlay,
     .recipe-viewer-overlay {
-        padding: 12px;
+        padding: var(--space-3);
     }
 
     .recipes-modal-header {
         flex-wrap: wrap;
-        gap: 8px;
+        gap: var(--space-2);
     }
 
     .recipes-modal-subtitle {
@@ -1035,12 +1059,12 @@ ul.ingredients-list > li::before {
     }
 
     .recipes-modal-item {
-        padding: 12px 16px;
+        padding: var(--space-3) var(--space-4);
     }
 
     .duplicate-prompt-modal,
     .saved-limit-modal {
-        padding: 20px;
+        padding: var(--space-5);
     }
 
     .saved-limit-modal p {
@@ -1053,7 +1077,7 @@ ul.ingredients-list > li::before {
     }
 
     .recipe-viewer-content {
-        padding: 20px;
+        padding: var(--space-5);
     }
 
     .ingredients-list > li {
