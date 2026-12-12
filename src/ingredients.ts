@@ -339,36 +339,42 @@ const INGREDIENTS = {
   ],
 }
 
-export const LANGS = Object.freeze(["en", "zh", "es"])
+export const LANGS = Object.freeze(["en", "zh", "es"] as const)
+
+export type IngredientLanguage = (typeof LANGS)[number]
+
+function isLanguage(value: string): value is IngredientLanguage {
+  return LANGS.some((lang) => lang === value)
+}
 
 for (const lang of LANGS) Object.freeze(INGREDIENTS[lang])
 Object.freeze(INGREDIENTS)
 
-const ITEMS_BY_LANG = {}
-const SEARCH_INDEX = {}
+const ITEMS_BY_LANG: Record<string, string[]> = {}
+const SEARCH_INDEX: Record<string, string[]> = {}
 for (const lang of LANGS) {
   ITEMS_BY_LANG[lang] = INGREDIENTS[lang]
   SEARCH_INDEX[lang] = INGREDIENTS[lang].map((s) => s.trim().toLowerCase())
 }
 
-export function getItems(lang) {
-  const key = LANGS.includes(lang) ? lang : "en"
+export function getItems(lang: string): string[] {
+  const key = isLanguage(lang) ? lang : "en"
   return ITEMS_BY_LANG[key]
 }
 
-export function getSearchItems(lang) {
-  const key = LANGS.includes(lang) ? lang : "en"
+export function getSearchItems(lang: string): string[] {
+  const key = isLanguage(lang) ? lang : "en"
   return SEARCH_INDEX[key]
 }
 
-export function normalize(arr) {
+export function normalize(arr: readonly string[]): string[] {
   return [...new Set(arr.map((s) => String(s).trim().toLowerCase()))]
 }
 
-export function assertNoDuplicates(lang) {
-  const langs = lang ? [lang] : LANGS
+export function assertNoDuplicates(lang?: string): void {
+  const langs: readonly IngredientLanguage[] = lang && isLanguage(lang) ? [lang] : LANGS
   for (const l of langs) {
-    const seen = new Set()
+    const seen = new Set<string>()
     for (const item of INGREDIENTS[l]) {
       if (seen.has(item)) throw new Error(`Duplicate ingredient in ${l}: ${item}`)
       seen.add(item)

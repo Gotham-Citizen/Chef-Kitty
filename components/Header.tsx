@@ -2,7 +2,12 @@ import chefKittyLogo from "../media/chef_kitten.png"
 import { useTranslation } from 'react-i18next';
 import { BookmarkIcon } from "./Icons"
 
-export default function Header ({ onHistoryClick, onSavedClick }) {
+interface HeaderProps {
+  onHistoryClick: () => void
+  onSavedClick: () => void
+}
+
+export default function Header({ onHistoryClick, onSavedClick }: HeaderProps) {
   const { t } = useTranslation();
 
   return (

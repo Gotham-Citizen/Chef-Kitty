@@ -73,13 +73,14 @@ Opens at `http://localhost:5173`.
 ### Build for Production
 
 ```bash
+npm run typecheck
 npm run build
 npm run preview
 ```
 
 ## Features
 
-- **Ingredient autocomplete** — type to see suggestions from a curated trilingual ingredient list (`src/ingredients.js`) with keyboard navigation; when the UI is Chinese, suggestions also match by pinyin romanization and initials
+- **Ingredient autocomplete** — type to see suggestions from a curated trilingual ingredient list (`src/ingredients.ts`) with keyboard navigation; when the UI is Chinese, suggestions also match by pinyin romanization and initials
 - **AI recipe generation** — at least 4 ingredients, then click **Get a recipe**
 - **Instant recipes with background photos** — the recipe renders the moment it's generated, while a matching dish photo is fetched in the background from TheMealDB / Wikimedia Commons and pops in when ready
 - **Similar ingredient detection** — uses Levenshtein distance to flag duplicates when adding a new ingredient that is ≥ 0.8 similar to an existing one (e.g. `tomatos` is detected as a duplicate of `tomatoes`)
@@ -96,18 +97,19 @@ npm run preview
 1. Type ingredients into the form and add them to your list (with autocomplete suggestions).
 2. Once you have at least 4 ingredients, click **Get a recipe**.
 3. The app sends your ingredients to a Cloudflare Worker, which proxies the request to the Groq API (`openai/gpt-oss-20b`) using Structured Outputs with Strict Mode to guarantee a schema-compliant response.
-4. A markdown-formatted recipe is returned and rendered on the page immediately; a matching dish photo is looked up asynchronously (`src/utils/dishImage.js`) and displayed when it resolves.
+4. A markdown-formatted recipe is returned and rendered on the page immediately; a matching dish photo is looked up asynchronously (`src/utils/dishImage.ts`) and displayed when it resolves.
 5. Recipes are saved to history right away — the photo is patched into the saved entry once the lookup completes; you can save favorites and view them anytime.
 
 ## Tech Stack
 
 ### Frontend
 
+- **TypeScript** — strict typing across the app, components and Cloudflare Worker (`npm run typecheck`)
 - **React 19** — UI components and hooks
 - **Vite** — dev server and build tooling
 - **react-markdown** — renders the AI's markdown response as styled HTML
 - **pinyin-pro** — pinyin romanization and initials for Chinese ingredient autocomplete (e.g. typing `qie` or `qr` matches `茄子`/`茄` entries); the dictionary chunk is lazy-loaded only when the UI language is Chinese
-- **i18next + react-i18next** — full i18n framework with browser language detection; translations live in `src/utils/locales/{en,zh,es}/translation.js`
+- **i18next + react-i18next** — full i18n framework with browser language detection; translations live in `src/utils/locales/{en,zh,es}/translation.ts`
 
 ### Backend / Infrastructure
 
@@ -120,39 +122,41 @@ npm run preview
 
 ```
 ├── index.html                  # HTML shell
-├── vite.config.js              # Vite configuration
+├── vite.config.ts              # Vite configuration
 ├── eslint.config.js            # ESLint flat config
+├── tsconfig.json               # TypeScript project config
 ├── styles/
 │   └── index.css               # Global styles
 ├── src/
-│   ├── index.jsx               # React mount point
-│   ├── App.jsx                 # Root component (history/saved modal state)
-│   ├── ai.js                   # API client (fetch to Worker)
-│   ├── ingredients.js          # Trilingual autocomplete ingredient list
+│   ├── index.tsx               # React mount point
+│   ├── App.tsx                 # Root component (history/saved modal state)
+│   ├── types.ts                # Shared domain types
+│   ├── ai.ts                   # API client (fetch to Worker)
+│   ├── ingredients.ts          # Trilingual autocomplete ingredient list
 │   └── utils/
-│       ├── dishImage.js         # Dish photo lookup (TheMealDB → Wikimedia Commons)
-│       ├── i18n.js             # i18next setup + detectInputLanguage()
-│       ├── levenshtein.js      # Levenshtein distance/similarity helpers
-│       ├── pinyin.js           # Pinyin/initial conversion for zh autocomplete
-│       ├── useLocalStorage.js  # localStorage-backed state hook
+│       ├── dishImage.ts         # Dish photo lookup (TheMealDB → Wikimedia Commons)
+│       ├── i18n.ts             # i18next setup + detectInputLanguage()
+│       ├── levenshtein.ts      # Levenshtein distance/similarity helpers
+│       ├── pinyin.ts           # Pinyin/initial conversion for zh autocomplete
+│       ├── useLocalStorage.ts  # localStorage-backed state hook
 │       └── locales/
-│           ├── en/translation.js   # English translations
-│           ├── zh/translation.js   # Chinese translations
-│           └── es/translation.js   # Spanish translations
+│           ├── en/translation.ts   # English translations
+│           ├── zh/translation.ts   # Chinese translations
+│           └── es/translation.ts   # Spanish translations
 ├── components/
-│   ├── Header.jsx              # Logo, title, history/saved buttons
-│   ├── Main.jsx                # Ingredient form, state & recipe logic
-│   ├── IngredientsList.jsx     # Ingredient list + "Get recipe" trigger
-│   ├── KittyRecipe.jsx         # Rendered recipe output
-│   ├── Modal.jsx               # Shared accessible dialog (Escape, focus trap, focus restore)
-│   ├── RecipesModal.jsx        # History/saved recipes modal
-│   ├── SavedLimitModal.jsx     # Save-limit overflow modal
-│   ├── RecipeViewer.jsx        # Fullscreen recipe modal
-│   ├── CelebrationEffect.jsx   # Confetti + cat meme animation
-│   └── Icons.jsx               # Shared SVG icons
+│   ├── Header.tsx              # Logo, title, history/saved buttons
+│   ├── Main.tsx                # Ingredient form, state & recipe logic
+│   ├── IngredientsList.tsx     # Ingredient list + "Get recipe" trigger
+│   ├── KittyRecipe.tsx         # Rendered recipe output
+│   ├── Modal.tsx               # Shared accessible dialog (Escape, focus trap, focus restore)
+│   ├── RecipesModal.tsx        # History/saved recipes modal
+│   ├── SavedLimitModal.tsx     # Save-limit overflow modal
+│   ├── RecipeViewer.tsx        # Fullscreen recipe modal
+│   ├── CelebrationEffect.tsx   # Confetti + cat meme animation
+│   └── Icons.tsx               # Shared SVG icons
 ├── worker/                     # Cloudflare Worker (API proxy)
-│   ├── worker.js               # Worker logic: CORS, validation, Groq calls
-│   ├── prompts.js              # System/user prompt templates (en, zh & es)
+│   ├── worker.ts               # Worker logic: CORS, validation, Groq calls
+│   ├── prompts.ts              # System/user prompt templates (en, zh & es)
 │   ├── wrangler.toml           # Wrangler configuration
 │   ├── .dev.vars               # Local secrets (gitignored)
 │   └── .dev.vars.example       # Template for local secrets
@@ -178,7 +182,7 @@ The app detects your browser's language setting and automatically switches the U
 
 For AI response detection, the ingredient text is classified before any UI fallback: CJK characters win, then Spanish-specific characters, then a vocabulary vote between the Spanish and English ingredient lists. If the ingredients are unrecognized or the votes tie, the UI language is used as a final fallback.
 
-To add a new language, add a translation file under `src/utils/locales/`, register it in `src/utils/i18n.js`, add a matching entry in `src/ingredients.js`, and update the prompt templates in `worker/prompts.js`.
+To add a new language, add a translation file under `src/utils/locales/`, register it in `src/utils/i18n.ts`, add a matching entry in `src/ingredients.ts`, and update the prompt templates in `worker/prompts.ts`.
 
 ## Security Note
 
