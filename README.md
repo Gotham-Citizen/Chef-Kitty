@@ -17,7 +17,7 @@ Click the image above or [here](https://gotham-citizen.github.io/Chef-Kitty/) to
 
 ### Prerequisites
 
-- Node.js (v18+)
+- Node.js (v24+)
 - A Groq API key ([get one here](https://console.groq.com/keys))
 
 ### Setup
@@ -123,7 +123,7 @@ npm run preview
 ```
 ├── index.html                  # HTML shell
 ├── vite.config.ts              # Vite configuration
-├── eslint.config.js            # ESLint flat config
+├── eslint.config.ts            # ESLint flat config
 ├── tsconfig.json               # TypeScript project config
 ├── styles/
 │   └── index.css               # Global styles

@@ -18,7 +18,7 @@
 
 ### 前置条件
 
-- Node.js (v18+)
+- Node.js (v24+)
 - Groq API 密钥（[在此申请](https://console.groq.com/keys)）
 
 ### 安装
@@ -124,7 +124,7 @@ npm run preview
 ```
 ├── index.html                  # HTML 入口
 ├── vite.config.ts              # Vite 配置
-├── eslint.config.js            # ESLint 扁平配置
+├── eslint.config.ts            # ESLint 扁平配置
 ├── tsconfig.json               # TypeScript 项目配置
 ├── styles/
 │   └── index.css               # 全局样式
