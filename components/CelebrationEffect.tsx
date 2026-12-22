@@ -1,4 +1,5 @@
 import { useEffect, useRef, useMemo, useState } from "react"
+import { prefersReducedMotion } from "../src/utils/reducedMotion"
 
 const COLORS = ["#D17557", "#F59E0B", "#10B981", "#3B82F6", "#8B5CF6", "#EC4899", "#EF4444"]
 
@@ -139,6 +140,15 @@ function Particle({ p }: { p: ParticleSpec }) {
     const el = ref.current
     if (!el) return
 
+    // Set geometry through the CSSOM, not a style attribute, so the strict
+    // CSP does not need style-src 'unsafe-inline'.
+    el.style.left = `${p.x}vw`
+    el.style.top = `${p.y}vh`
+    el.style.width = `${p.size}px`
+    el.style.height = `${p.size}px`
+    el.style.borderRadius = p.type === "cat" ? "50%" : p.shape === "circle" ? "50%" : "2px"
+    el.style.background = p.type === "confetti" ? p.color : "transparent"
+
     const fallBeyond = window.innerHeight * 0.35
     const posFrames = buildTrajectoryKeyframes(p, fallBeyond)
 
@@ -165,24 +175,9 @@ function Particle({ p }: { p: ParticleSpec }) {
   }, [p])
 
   return (
-    <div
-      ref={ref}
-      className="confetti-particle"
-      style={{
-        left: `${p.x}vw`,
-        top: `${p.y}vh`,
-        width: `${p.size}px`,
-        height: `${p.size}px`,
-        borderRadius: p.type === "cat" ? "50%" : p.shape === "circle" ? "50%" : "2px",
-        background: p.type === "confetti" ? p.color : "transparent",
-      }}
-    >
+    <div ref={ref} className="confetti-particle">
       {p.type === "cat" && p.catImg && (
-        <img
-          src={CAT_BLOB_URLS.get(p.catImg) || p.catImg}
-          alt=""
-          style={{ width: "100%", height: "100%", objectFit: "contain" }}
-        />
+        <img src={CAT_BLOB_URLS.get(p.catImg) || p.catImg} alt="" />
       )}
     </div>
   )
@@ -225,7 +220,8 @@ export default function CelebrationEffect({ minConfettiCount = 40 }: { minConfet
     return items
   }, [minConfettiCount])
 
-  if (!catReady) return null
+  // No confetti for users who asked for reduced motion.
+  if (!catReady || prefersReducedMotion()) return null
 
   return (
     <div className="celebration-overlay" aria-hidden="true">

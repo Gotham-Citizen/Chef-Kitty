@@ -1,7 +1,8 @@
-import { memo, useEffect, useState } from "react"
+import { memo, useEffect, useRef, useState } from "react"
 import type { ReactNode } from "react"
 import ReactMarkdown from "react-markdown"
-import { CloseIcon, BookmarkIcon, DownloadIcon, ShareIcon } from "./Icons"
+import { BookmarkIcon, DownloadIcon, ShareIcon } from "./Icons"
+import DialogCloseButton from "./DialogCloseButton"
 import Modal from "./Modal"
 import { downloadRecipe, shareRecipe, extractTitle } from "../src/utils/recipeShare"
 import { normalizeMarkdown } from "../src/utils/markdown"
@@ -37,7 +38,7 @@ function LazyMarkdown({ content, t }: { content: string; t: Translate }) {
 
   if (parsed) return parsed
   return (
-    <div className="recipe-viewer-loading">
+    <div className="recipe-viewer-loading" role="status">
       <span className="recipe-viewer-spinner" aria-hidden="true" />
       {t("loading")}
     </div>
@@ -58,6 +59,12 @@ interface RecipeViewerProps {
 function RecipeViewer({ recipe, onClose, t, isSaved, onSave, photo, dishName, dishNameEn }: RecipeViewerProps) {
   const [shareFeedback, setShareFeedback] = useState("")
   const [shareFeedbackIsError, setShareFeedbackIsError] = useState(false)
+  const shareFeedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(() => () => {
+    if (shareFeedbackTimer.current) clearTimeout(shareFeedbackTimer.current)
+  }, [])
+
   if (!recipe) return null
 
   async function handleShare() {
@@ -67,46 +74,53 @@ function RecipeViewer({ recipe, onClose, t, isSaved, onSave, photo, dishName, di
     if (!result) {
       setShareFeedback(t("copyFailed"))
       setShareFeedbackIsError(true)
-      setTimeout(() => setShareFeedback(""), 3000)
+      if (shareFeedbackTimer.current) clearTimeout(shareFeedbackTimer.current)
+      shareFeedbackTimer.current = setTimeout(() => setShareFeedback(""), 3000)
     }
   }
 
   return (
     <Modal
-      overlayClassName="recipe-viewer-overlay"
+      overlayClassName="overlay overlay--strong recipe-viewer-overlay"
       modalClassName="recipe-viewer-modal"
       ariaLabel={t("chefRecommends")}
       onClose={onClose}
     >
-      <button className="recipe-viewer-close" onClick={onClose}>
-        <CloseIcon size={24} />
-      </button>
+      <DialogCloseButton onClick={onClose} label={t("closeDialog")} className="recipe-viewer-close" iconSize={24} />
       <div className="recipe-viewer-content">
         <div className="recipe-viewer-title-row">
           <h2>{t("chefRecommends")}</h2>
           {isSaved && (
             <span className="recipe-viewer-saved">
               <BookmarkIcon filled />
-              {t("saved")}
+              {t("savedBadge")}
             </span>
           )}
         </div>
-        {photo && <img className="recipe-viewer-photo" src={photo} alt={dishName || dishNameEn || t("dishPhotoAlt")} />}
+        {photo && (
+          <img
+            className="recipe-viewer-photo"
+            src={photo}
+            alt={dishName || dishNameEn || t("dishPhotoAlt")}
+            loading="lazy"
+            decoding="async"
+          />
+        )}
         <LazyMarkdown key={recipe} content={recipe} t={t} />
         <div className="recipe-viewer-actions">
-          <button className="recipe-action-btn" onClick={() => downloadRecipe(recipe, dishName)}>
+          <button type="button" className="btn btn--secondary" onClick={() => downloadRecipe(recipe, dishName)}>
             <DownloadIcon />
             {t("downloadRecipe")}
           </button>
-          <button className="recipe-action-btn" onClick={handleShare}>
+          <button type="button" className="btn btn--secondary" onClick={handleShare}>
             <ShareIcon />
             {t("shareRecipe")}
           </button>
           {shareFeedback && (
-            <p className={shareFeedbackIsError ? "recipe-action-feedback error" : "recipe-action-feedback"}>{shareFeedback}</p>
+            <p role="status" className={shareFeedbackIsError ? "recipe-action-feedback error" : "recipe-action-feedback"}>{shareFeedback}</p>
           )}
           {!isSaved && onSave && (
-            <button className="save-recipe-btn" onClick={onSave}>
+            <button type="button" className="btn btn--primary" onClick={onSave}>
               {t("saveRecipe")}
             </button>
           )}
