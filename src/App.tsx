@@ -10,15 +10,14 @@ export default function App() {
   const { t } = useTranslation()
 
   useEffect(() => {
-    document.documentElement.lang = i18n.language
-    document.title = t("appTitle")
-    const handleLanguageChanged = (lng: string) => {
+    const setDocumentLanguage = (lng: string) => {
       document.documentElement.lang = lng
       document.title = t("appTitle")
     }
-    i18n.on("languageChanged", handleLanguageChanged)
+    setDocumentLanguage(i18n.language)
+    i18n.on("languageChanged", setDocumentLanguage)
     return () => {
-      i18n.off("languageChanged", handleLanguageChanged)
+      i18n.off("languageChanged", setDocumentLanguage)
     }
   }, [t])
 

@@ -66,9 +66,9 @@ cd worker
 npx wrangler secret put GROQ_API_KEY
 ```
 
-部署用的是你自己的 Cloudflare 账号，也就是托管 Pages 的那个账号。`npx wrangler login` 只需运行一次，它会打开浏览器。不需要其他账号，也不需要付费服务。
+部署用的是你自己的 Cloudflare 账号，也就是托管 Pages 的那个账号。`npx wrangler login` 只需运行一次，它会打开浏览器。不需要其他账号，也不需要付费服务。Worker 使用 Durable Object（`RateLimiter`）实现限流。`worker/wrangler.toml` 已声明绑定和迁移，运行 `npx wrangler deploy` 会自动创建，无需额外步骤。
 
-`worker/worker.ts` 里是 CORS 允许名单。调用 API 的每个来源都必须写在里面。当前列表是 `http://localhost:5173`、`http://127.0.0.1:5200` 和 `https://chef-kitty.pages.dev`。站点来源变化时加一行，然后重新部署。
+`worker/worker.ts` 里是 CORS 允许名单。调用 API 的每个来源都必须写在里面。当前列表是 `http://localhost:5173` 和 `https://chef-kitty.pages.dev`。站点来源变化时加一行，然后重新部署。开发服务器固定使用 5173 端口（`vite.config.ts` 中的 `server.strictPort`），5173 被占用时不会自动换到 Worker 不接受的端口；请先停掉占用 5173 的进程再启动。
 
 ### 部署应用
 
@@ -82,7 +82,7 @@ Pages 项目中的设置（**Settings** → **Build**）：
 - **Node.js 版本**：24。如果项目使用较旧的构建镜像，在环境变量中加 `NODE_VERSION` = `24`。
 - **环境变量**：`VITE_API_URL`，Production 和 Preview 都要设。
 
-构建需要 `VITE_API_URL`，因为 `vite.config.ts` 缺少它会构建失败，并会将其 origin 写入 CSP 的 `connect-src`：
+构建需要 `VITE_API_URL`，因为 `vite.config.ts` 缺少它会构建失败。构建会把 `VITE_API_URL` 的来源和两个菜品照片查询主机（`https://www.themealdb.com` 和 `https://commons.wikimedia.org`）写入 CSP 的 `connect-src`：
 
 ```
 VITE_API_URL=https://chef-kitty-proxy.myenglishnameisbennie.workers.dev
@@ -102,7 +102,7 @@ VITE_API_URL=https://chef-kitty-proxy.myenglishnameisbennie.workers.dev
 npm run dev
 ```
 
-地址是 `http://localhost:5173`。生成食谱需要 Worker：用本地 Worker（`cd worker && npx wrangler dev`）或已部署的 Worker，并在 `.env` 中设为 `VITE_API_URL`。
+地址是 `http://localhost:5173`。如果 5173 已被占用，开发服务器会报错退出，而不会改用下一个端口，因为 Worker 允许名单只接受 5173 端口。生成食谱需要 Worker：用本地 Worker（`cd worker && npx wrangler dev`）或已部署的 Worker，并在 `.env` 中设为 `VITE_API_URL`。
 
 ### 构建生产版本
 
@@ -131,6 +131,7 @@ npm run preview
 - `src/theme-contrast.test.ts` 直接读取 `styles/index.css` 中 `:root` 的令牌，文本低于 4.5:1 或图标低于 3:1 时测试失败。
 - `src/dialog-layout.test.ts` 读取 `styles/index.css`，检查每个弹窗标题都为悬浮关闭按钮预留了内边距：食谱查看标题行的 `padding-right`，以及居中提示弹窗与收藏上限弹窗标题的 `padding: 0 calc(var(--touch-target-min) + var(--space-2))`。jsdom 没有布局引擎，因此该测试守卫的是让标题在窄宽度下避开关闭按钮的 CSS 规则。
 - `src/csp.test.ts` 检查 `index.html` 中的 CSP meta 标签：脚本严格限制、插件禁止，图片只允许应用自身和菜品照片来源。
+- `src/worker.test.ts` 测试 Cloudflare Worker：允许与不允许来源的 CORS 响应头、请求限制（最多 50 种食材、每种食材最多 100 个字符、请求体最多 16 KB）、限流（单个 IP 每分钟超过 10 次请求返回 429 并带 `Retry-After`），以及 Groq 错误响应不包含上游状态码。
 
 ## 持续集成
 
@@ -202,6 +203,7 @@ npm run preview
 │   ├── theme-contrast.test.ts  # 颜色令牌的 WCAG 对比度测试
 │   ├── dialog-layout.test.ts   # CSS 检查：弹窗标题避开关闭按钮
 │   ├── csp.test.ts             # CSP meta 标签检查
+│   ├── worker.test.ts          # Worker 测试：CORS、请求限制、限流
 │   └── utils/
 │       ├── dishImage.ts         # 菜品照片查找（TheMealDB → Wikimedia Commons）
 │       ├── i18n.ts             # i18next 初始化 + detectInputLanguage()
@@ -230,9 +232,9 @@ npm run preview
 │   ├── Icons.tsx               # 共享 SVG 图标
 │   └── *.test.tsx              # 组件测试（Testing Library）
 ├── worker/                     # Cloudflare Worker API 代理
-│   ├── worker.ts               # CORS 白名单、请求校验、Groq 调用
+│   ├── worker.ts               # CORS 白名单、请求限制、限流、Groq 调用
 │   ├── prompts.ts              # 系统/用户提示词模板（英中西文）
-│   └── wrangler.toml           # Worker 名称与配置
+│   └── wrangler.toml           # Worker 名称、配置与 Durable Object 绑定
 ├── .github/workflows/
 │   └── ci.yml                  # CI 检查（部署由 Cloudflare Pages 完成）
 └── media/
@@ -259,9 +261,11 @@ AI 回复语言会优先根据食材文本判断：先看是否含 CJK 字符，
 
 ## 安全说明
 
-Groq API 密钥保存在 Cloudflare Worker 中，作为 secret（`npx wrangler secret put GROQ_API_KEY`），本地则在 `worker/.dev.vars`。客户端只知道 Worker 的地址。`worker/worker.ts` 里是 CORS 允许名单：`http://localhost:5173`、`http://127.0.0.1:5200` 和 `https://chef-kitty.pages.dev`。来自其他来源的请求拿不到 `Access-Control-Allow-Origin`，浏览器会拦截。
+Groq API 密钥保存在 Cloudflare Worker 中，作为 secret（`npx wrangler secret put GROQ_API_KEY`），本地则在 `worker/.dev.vars`。客户端只知道 Worker 的地址。`worker/worker.ts` 里是 CORS 允许名单：`http://localhost:5173` 和 `https://chef-kitty.pages.dev`。来自其他来源的请求拿不到 `Access-Control-Allow-Origin`，浏览器会拦截。
 
-Worker 只接受 `POST` 和 `OPTIONS`，其他方法返回 `405`。请求体必须包含非空的 `ingredients` 数组，否则返回 `400`。
+Worker 只接受 `POST` 和 `OPTIONS`，其他方法返回 `405`。请求体必须包含非空的 `ingredients` 数组，否则返回 `400`。请求最多包含 50 种食材，每种食材最多 100 个字符，请求体最多 16 KB；超出限制时返回 `400`（食材）或 `413`（请求体）。
+
+Worker 还限制每个 IP 地址每分钟最多 10 次 `POST` 请求。每个 IP 的计数器保存在 Durable Object（`worker/worker.ts` 中的 `RateLimiter`，在 `worker/wrangler.toml` 中绑定）的存储中，因此所有 Worker 实例共享同一个计数，重启后计数也不会丢失。超出限制的请求返回 `429`、响应体为 `{"error":"Too many requests"}`，并带有 `Retry-After` 响应头。
 
 ## 安全响应头
 
@@ -273,7 +277,7 @@ Worker 只接受 `POST` 和 `OPTIONS`，其他方法返回 `405`。请求体必�
 - `Referrer-Policy: strict-origin-when-cross-origin`
 - `Content-Security-Policy: frame-ancestors 'none'`
 
-`index.html` 仍用 `<meta>` 标签承载主要的 Content-Security-Policy（`default-src`、`script-src`、`img-src`、`connect-src` 等）。`vite.config.ts` 会在构建时把其中的 `connect-src` 改写为 `VITE_API_URL` 的来源，静态的 `_headers` 文件做不到这一点。meta 标签无法设置 `frame-ancestors`，所以该指令放在 `_headers` 中。浏览器会同时应用两条策略，任一策略拦截即拦截。
+`index.html` 仍用 `<meta>` 标签承载主要的 Content-Security-Policy（`default-src`、`script-src`、`img-src`、`connect-src` 等）。`vite.config.ts` 会在构建时把其中的 `connect-src` 改写为 `'self'`、`VITE_API_URL` 的来源和两个菜品照片查询主机（`https://www.themealdb.com` 和 `https://commons.wikimedia.org`），静态的 `_headers` 文件做不到这一点。在开发模式下，开发服务器只额外加上 `ws:` 和 `wss:` 用于热更新。meta 标签无法设置 `frame-ancestors`，所以该指令放在 `_headers` 中。浏览器会同时应用两条策略，任一策略拦截即拦截。
 
 可随时检查线上响应：
 
