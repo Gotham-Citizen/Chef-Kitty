@@ -3,10 +3,30 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Main CSP in a meta tag, because vite.config.ts rewrites the
+         connect-src host below to the origin of VITE_API_URL at build time.
+         A meta tag cannot set `frame-ancestors`, `sandbox` or `report-uri`;
+         `frame-ancestors` and the other security headers are in public/_headers,
+         which Cloudflare Pages sends as real response headers. The Sora font is
+         self-hosted, so style-src and font-src allow only 'self'. No inline
+         styles are used, so style-src does not allow 'unsafe-inline'. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="
+        default-src 'self';
+        base-uri 'self';
+        object-src 'none';
+        script-src 'self';
+        style-src 'self';
+        font-src 'self';
+        img-src 'self' data: blob: https://www.themealdb.com https://commons.wikimedia.org https://upload.wikimedia.org;
+        connect-src 'self' https: ws: wss:;
+        form-action 'self'
+      "
+    />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
     <title>Kitty Chef</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap" rel="stylesheet">
+    <link rel="icon" type="image/png" href="media/chef_kitten.png">
     <link rel="stylesheet" href="styles/index.css">
   </head>
   <body>
