@@ -1,0 +1,13 @@
+# Cloudflare Pages sends every line below as an HTTP response header.
+# Vite copies this file to dist/_headers at build time.
+#
+# The main Content-Security-Policy is the <meta> tag in index.html, because
+# vite.config.ts rewrites its connect-src to the VITE_API_URL origin at build
+# time. A meta tag cannot set frame-ancestors, so that directive is here. The
+# browser applies both policies and blocks a request if either one blocks it.
+/*
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Content-Security-Policy: frame-ancestors 'none'

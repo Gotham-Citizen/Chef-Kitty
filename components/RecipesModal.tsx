@@ -1,7 +1,10 @@
 import { useState, useMemo, memo } from "react"
 import type { FocusEvent, KeyboardEvent as ReactKeyboardEvent } from "react"
-import { CloseIcon, TrashIcon, EditIcon } from "./Icons"
+import { TrashIcon, EditIcon } from "./Icons"
+import DialogCloseButton from "./DialogCloseButton"
 import Modal from "./Modal"
+import PromptDialog from "./PromptDialog"
+import { formatIngredientsPreview, formatRecipeDate } from "../src/utils/recipePreview"
 import type { RecipeEntry, Translate } from "../src/types"
 
 interface RecipesModalProps {
@@ -20,7 +23,7 @@ type DuplicateTagPrompt = {
   recipeId: number
   typedTag: string
   existingTag: string
-} & ({ mode: "add" } | { mode: "rename"; oldTag: string })
+} & ({ mode: "add" } | { mode: "rename"; oldTag: string } | { mode: "onRecipe" })
 
 function RecipesModal({ recipes, isHistory, savedLimit, onDelete, onViewRecipe, onUpdateTags, onRenameTag, onClose, t }: RecipesModalProps) {
   const title = isHistory ? t("history") : t("savedRecipes")
@@ -79,6 +82,14 @@ function RecipesModal({ recipes, isHistory, savedLimit, onDelete, onViewRecipe, 
   function commitTag(recipe: RecipeEntry) {
     const tag = draftTag.trim()
     if (!tag) return
+    const tagKey = tag.toLowerCase()
+    const onRecipe = (recipe.tags || []).find(x => x.trim().toLowerCase() === tagKey)
+    if (onRecipe) {
+      setDuplicateTagPrompt({ mode: "onRecipe", recipeId: recipe.id, typedTag: tag, existingTag: onRecipe })
+      setDraftTag("")
+      setEditingRecipeId(null)
+      return
+    }
     const existingTag = findExistingTag(tag)
     if (existingTag) {
       setDuplicateTagPrompt({ mode: "add", recipeId: recipe.id, typedTag: tag, existingTag })
@@ -156,7 +167,7 @@ function RecipesModal({ recipes, isHistory, savedLimit, onDelete, onViewRecipe, 
   return (
     <>
       <Modal
-        overlayClassName="recipes-modal-overlay"
+        overlayClassName="overlay recipes-modal-overlay"
         modalClassName="recipes-modal"
         ariaLabel={title}
         onClose={onClose}
@@ -170,24 +181,26 @@ function RecipesModal({ recipes, isHistory, savedLimit, onDelete, onViewRecipe, 
               <span className="recipes-modal-subtitle">{t("saveLimitSubtitle", { n: savedLimit })}</span>
             )}
           </div>
-          <button className="recipes-modal-close" onClick={onClose}>
-            <CloseIcon />
-          </button>
+          <DialogCloseButton onClick={onClose} label={t("closeDialog")} />
         </div>
 
         {showTags && allTags.length > 0 && (
           <div className="recipes-modal-filter">
             <div className="recipes-modal-filter-chips">
               <button
+                type="button"
                 className={activeTags.length === 0 ? "tag-chip active" : "tag-chip"}
+                aria-pressed={activeTags.length === 0}
                 onClick={() => setActiveTags([])}
               >
                 {t("allTags")}
               </button>
               {allTags.map(tag => (
                 <button
+                  type="button"
                   key={tag}
                   className={activeTags.includes(tag) ? "tag-chip active" : "tag-chip"}
+                  aria-pressed={activeTags.includes(tag)}
                   onClick={() => toggleTag(tag)}
                 >
                   {tag}
@@ -202,37 +215,42 @@ function RecipesModal({ recipes, isHistory, savedLimit, onDelete, onViewRecipe, 
         ) : (
           <ul className="recipes-modal-list">
             {tagFilteredRecipes.map(recipe => (
-              <li
-                key={recipe.id}
-                className="recipes-modal-item"
-                onClick={() => onViewRecipe(recipe)}
-              >
+              <li key={recipe.id} className="recipes-modal-item">
                 <div className="recipes-modal-item-content">
-                  <div className="recipes-modal-item-ingredients-row">
-                    <div className="recipes-modal-item-ingredients">
-                      {recipe.ingredients.slice(0, 4).join(", ")}
-                      {recipe.ingredients.length > 4 ? "..." : ""}
-                    </div>
-                    {showTags && (recipe.tags || []).length === 0 && editingRecipeId !== recipe.id && (
+                  <button
+                    type="button"
+                    className="recipes-modal-item-open"
+                    onClick={() => onViewRecipe(recipe)}
+                  >
+                    <span className="recipes-modal-item-ingredients">
+                      {formatIngredientsPreview(recipe.ingredients)}
+                    </span>
+                  </button>
+                  <div className="recipes-modal-item-meta">
+                    <span className="recipes-modal-item-date">
+                      {t(dateKey, { date: formatRecipeDate(recipe.savedAt) })}
+                    </span>
+                    {/* hidden, not removed, while editing: keeps the row height
+                        so the date and tags do not move */}
+                    {showTags && (
                       <button
-                        className="edit-tags-btn"
-                        onClick={e => { e.stopPropagation(); startTagEditing(recipe) }}
+                        type="button"
+                        className={editingRecipeId === recipe.id ? "edit-tags-btn edit-tags-btn--hidden" : "edit-tags-btn"}
+                        onClick={() => startTagEditing(recipe)}
                         aria-label={t("editTags")}
                       >
                         <EditIcon />
                       </button>
                     )}
                   </div>
-                  <div className="recipes-modal-item-date">
-                    {t(dateKey, { date: new Date(recipe.savedAt).toLocaleDateString() })}
-                  </div>
                   {showTags && ((recipe.tags || []).length > 0 || editingRecipeId === recipe.id) && (
-                    <div className="recipes-modal-item-tags" onClick={e => e.stopPropagation()}>
+                    <div className="recipes-modal-item-tags">
                       {(recipe.tags || []).map(tag => (
                         editingRecipeId === recipe.id && editingTag === tag ? (
                           <input
                             key={tag}
                             className="tag-input"
+                            aria-label={t("renameTag")}
                             value={tagRenameDraft}
                             onChange={e => setTagRenameDraft(e.target.value)}
                             onClick={e => e.stopPropagation()}
@@ -240,25 +258,28 @@ function RecipesModal({ recipes, isHistory, savedLimit, onDelete, onViewRecipe, 
                             onBlur={e => handleTagBlur(e, recipe)}
                             autoFocus
                           />
-                        ) : (
-                          <span
-                            key={tag}
-                            className={editingRecipeId === recipe.id ? "tag-chip" : "tag-chip tag-chip-static"}
-                            onMouseDown={editingRecipeId === recipe.id ? e => e.preventDefault() : undefined}
-                            onClick={editingRecipeId === recipe.id ? e => { e.preventDefault(); startTagEditing(recipe, tag) } : undefined}
-                          >
-                            {tag}
-                            {editingRecipeId === recipe.id && (
-                              <button
-                                className="tag-remove"
-                                onMouseDown={e => e.preventDefault()}
-                                onClick={e => { e.stopPropagation(); removeTag(recipe, tag) }}
-                                aria-label={t("removeTag")}
-                              >
-                                ×
-                              </button>
-                            )}
+                        ) : editingRecipeId === recipe.id ? (
+                          <span key={tag} className="tag-chip">
+                            <button
+                              type="button"
+                              className="tag-rename-btn"
+                              onMouseDown={e => e.preventDefault()}
+                              onClick={() => startTagEditing(recipe, tag)}
+                            >
+                              {tag}
+                            </button>
+                            <button
+                              type="button"
+                              className="tag-remove"
+                              onMouseDown={e => e.preventDefault()}
+                              onClick={() => removeTag(recipe, tag)}
+                              aria-label={t("removeTag")}
+                            >
+                              ×
+                            </button>
                           </span>
+                        ) : (
+                          <span key={tag} className="tag-chip tag-chip-static">{tag}</span>
                         )
                       ))}
                       {editingRecipeId === recipe.id && (
@@ -270,25 +291,18 @@ function RecipesModal({ recipes, isHistory, savedLimit, onDelete, onViewRecipe, 
                           onKeyDown={e => handleTagKeyDown(e, recipe)}
                           onBlur={e => handleDraftBlur(e, recipe)}
                           placeholder={t("addTagsPlaceholder")}
+                          aria-label={t("addTagsLabel")}
                           autoFocus
                         />
-                      )}
-                      {editingRecipeId !== recipe.id && (
-                        <button
-                          className="edit-tags-btn"
-                          onClick={e => { e.stopPropagation(); startTagEditing(recipe) }}
-                          aria-label={t("editTags")}
-                        >
-                          <EditIcon />
-                        </button>
                       )}
                     </div>
                   )}
                 </div>
                 <button
+                  type="button"
                   className="delete-recipe-btn"
-                  onClick={e => { e.stopPropagation(); onDelete(recipe) }}
-                  aria-label={t("deleteRecipe")}
+                  onClick={() => onDelete(recipe)}
+                  aria-label={t("deleteRecipeName", { recipe: formatIngredientsPreview(recipe.ingredients) })}
                 >
                   <TrashIcon />
                 </button>
@@ -299,36 +313,46 @@ function RecipesModal({ recipes, isHistory, savedLimit, onDelete, onViewRecipe, 
       </Modal>
 
       {duplicateTagPrompt && (
-        <Modal
-          overlayClassName="duplicate-prompt-overlay"
-          modalClassName="duplicate-prompt-modal"
-          ariaLabel={t("duplicateTagTitle")}
+        <PromptDialog
+          title={t("duplicateTagTitle")}
+          message={
+            duplicateTagPrompt.mode === "onRecipe"
+              ? t("duplicateTagOnRecipeMessage", { tag: duplicateTagPrompt.existingTag })
+              : t("duplicateTagMessage", { typed: duplicateTagPrompt.typedTag, existing: duplicateTagPrompt.existingTag })
+          }
           onClose={() => setDuplicateTagPrompt(null)}
+          t={t}
         >
-          <h3>{t("duplicateTagTitle")}</h3>
-          <p>{t("duplicateTagMessage", { typed: duplicateTagPrompt.typedTag, existing: duplicateTagPrompt.existingTag })}</p>
-          <div className="duplicate-prompt-actions">
-            <button
-              className="duplicate-btn-primary"
-              onClick={() => {
-                if (duplicateTagPrompt.mode === "rename") {
-                  onRenameTag(duplicateTagPrompt.oldTag, duplicateTagPrompt.existingTag)
-                  const oldKey = duplicateTagPrompt.oldTag.trim().toLowerCase()
-                  setActiveTags(prev => prev.map(t => t.trim().toLowerCase() === oldKey ? duplicateTagPrompt.existingTag : t))
-                } else {
-                  const recipe = recipes.find(r => r.id === duplicateTagPrompt.recipeId)
-                  if (recipe) onUpdateTags(recipe.id, [...(recipe.tags || []), duplicateTagPrompt.existingTag])
-                }
-                setDuplicateTagPrompt(null)
-              }}
-            >
-              {t("duplicateTagSaveUnder", { existing: duplicateTagPrompt.existingTag })}
+          {duplicateTagPrompt.mode === "onRecipe" ? (
+            <button type="button" className="btn btn--secondary" onClick={() => setDuplicateTagPrompt(null)}>
+              {t("errorClose")}
             </button>
-            <button className="duplicate-btn-secondary" onClick={() => setDuplicateTagPrompt(null)}>
-              {t("duplicateTagCancel")}
-            </button>
-          </div>
-        </Modal>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="btn btn--primary"
+                onClick={() => {
+                  if (duplicateTagPrompt.mode === "rename") {
+                    onRenameTag(duplicateTagPrompt.oldTag, duplicateTagPrompt.existingTag)
+                    const oldKey = duplicateTagPrompt.oldTag.trim().toLowerCase()
+                    setActiveTags(prev => prev.map(t => t.trim().toLowerCase() === oldKey ? duplicateTagPrompt.existingTag : t))
+                  } else {
+                    const recipe = recipes.find(r => r.id === duplicateTagPrompt.recipeId)
+                    const exists = recipe?.tags?.some(t => t.trim().toLowerCase() === duplicateTagPrompt.existingTag.trim().toLowerCase())
+                    if (recipe && !exists) onUpdateTags(recipe.id, [...(recipe.tags || []), duplicateTagPrompt.existingTag])
+                  }
+                  setDuplicateTagPrompt(null)
+                }}
+              >
+                {t("duplicateTagSaveUnder", { existing: duplicateTagPrompt.existingTag })}
+              </button>
+              <button type="button" className="btn btn--secondary" onClick={() => setDuplicateTagPrompt(null)}>
+                {t("duplicateTagCancel")}
+              </button>
+            </>
+          )}
+        </PromptDialog>
       )}
     </>
   )

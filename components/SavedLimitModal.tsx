@@ -1,6 +1,8 @@
 import { useState } from "react"
 import { TrashIcon } from "./Icons"
+import DialogCloseButton from "./DialogCloseButton"
 import Modal from "./Modal"
+import { formatIngredientsPreview, formatRecipeDate } from "../src/utils/recipePreview"
 import type { RecipeCard, Translate } from "../src/types"
 
 interface SavedLimitModalProps {
@@ -17,44 +19,45 @@ function SavedLimitModal({ recipes, limit, onDelete, onCancel, t }: SavedLimitMo
 
   return (
     <Modal
-      overlayClassName="saved-limit-overlay"
+      overlayClassName="overlay saved-limit-overlay"
       modalClassName="saved-limit-modal"
       ariaLabel={ariaLabel}
       onClose={onCancel}
     >
+      <DialogCloseButton onClick={onCancel} label={t("closeDialog")} />
       {step === "warning" ? (
         <>
-          <h3>{t("saveLimitTitle")}</h3>
+          <h2>{t("saveLimitTitle")}</h2>
           <p>{t("saveLimitMessage", { n: limit })}</p>
           <div className="saved-limit-actions">
-            <button className="duplicate-btn-primary" onClick={() => setStep("pick")}>
+            <button type="button" className="btn btn--primary" onClick={() => setStep("pick")}>
               {t("saveLimitDeleteAction")}
             </button>
-            <button className="duplicate-btn-secondary" onClick={onCancel}>
+            <button type="button" className="btn btn--secondary" onClick={onCancel}>
               {t("saveLimitGiveUp")}
             </button>
           </div>
         </>
       ) : (
         <>
-          <h3>{t("saveLimitPickTitle")}</h3>
+          <h2>{t("saveLimitPickTitle")}</h2>
           <p>{t("saveLimitPickHint")}</p>
           <ul className="saved-limit-list">
             {recipes.map(recipe => (
               <li key={recipe.id} className="saved-limit-item">
                 <div className="saved-limit-item-content">
                   <div className="saved-limit-item-ingredients">
-                    {recipe.ingredients.slice(0, 4).join(", ")}
-                    {recipe.ingredients.length > 4 ? "..." : ""}
+                    {formatIngredientsPreview(recipe.ingredients)}
                   </div>
                   <div className="saved-limit-item-date">
-                    {t("savedOn", { date: new Date(recipe.savedAt).toLocaleDateString() })}
+                    {t("savedOn", { date: formatRecipeDate(recipe.savedAt) })}
                   </div>
                 </div>
                 <button
+                  type="button"
                   className="delete-recipe-btn"
                   onClick={() => onDelete(recipe.id)}
-                  aria-label={t("deleteRecipe")}
+                  aria-label={t("deleteRecipeName", { recipe: formatIngredientsPreview(recipe.ingredients) })}
                 >
                   <TrashIcon />
                 </button>
@@ -62,7 +65,7 @@ function SavedLimitModal({ recipes, limit, onDelete, onCancel, t }: SavedLimitMo
             ))}
           </ul>
           <div className="saved-limit-actions">
-            <button className="duplicate-btn-secondary" onClick={onCancel}>
+            <button type="button" className="btn btn--secondary" onClick={onCancel}>
               {t("saveLimitCancel")}
             </button>
           </div>

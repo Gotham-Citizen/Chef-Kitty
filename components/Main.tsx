@@ -6,7 +6,7 @@ import RecipesModal from "./RecipesModal"
 import SavedLimitModal from "./SavedLimitModal"
 import RecipeViewer from "./RecipeViewer"
 import CelebrationEffect from "./CelebrationEffect"
-import Modal from "./Modal"
+import PromptDialog from "./PromptDialog"
 import { RefreshIcon, DownloadIcon, ShareIcon } from "./Icons"
 import { getRecipeFromGroq, isRateLimitedError } from "../src/ai"
 import { getDishImage } from "../src/utils/dishImage"
@@ -14,6 +14,8 @@ import { downloadRecipe, shareRecipe, extractTitle } from "../src/utils/recipeSh
 import { useTranslation } from 'react-i18next';
 import INGREDIENTS from "../src/ingredients"
 import useLocalStorage from "../src/utils/useLocalStorage"
+import { cleanupSavedRecipeTags } from "../src/utils/savedRecipeTags"
+import { prefersReducedMotion } from "../src/utils/reducedMotion"
 import { detectInputLanguage } from "../src/utils/i18n"
 import { similarity, isSimilarEnough } from "../src/utils/levenshtein"
 import { getPinyin, getPinyinInitials, loadPinyin } from "../src/utils/pinyin"
@@ -28,6 +30,9 @@ import type {
 } from "../src/types"
 
 const SAVED_LIMIT = 50
+
+const SUGGESTIONS_ID = "ingredient-suggestions"
+const suggestionOptionId = (index: number) => `ingredient-option-${index}`
 
 interface MainProps {
   isRecipesModalOpen: boolean
@@ -45,13 +50,19 @@ export default function Main({ isRecipesModalOpen, onCloseRecipesModal, isHistor
   const [ingredients, setIngredients] = useState<string[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
+  const [errorIsInput, setErrorIsInput] = useState(false)
   const [inputValue, setInputValue] = useState("")
   const [suggestions, setSuggestions] = useState<string[]>([])
   const [showSuggestions, setShowSuggestions] = useState(false)
   const [highlightIndex, setHighlightIndex] = useState(-1)
-  const ingredientsSection = useRef<HTMLDivElement | null>(null)
   const recipeSection = useRef<HTMLElement | null>(null)
   const blurTimeout = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  // One-time cleanup for saved recipes written before duplicate tags were blocked.
+  // Runs before useLocalStorage reads the saved list.
+  useState(() => {
+    cleanupSavedRecipeTags()
+  })
 
   const [history, setHistory] = useLocalStorage<RecipeEntry[]>("chef-kitty-history", [])
   const [savedRecipes, setSavedRecipes] = useLocalStorage<RecipeEntry[]>("chef-kitty-saved", [])
@@ -70,6 +81,12 @@ export default function Main({ isRecipesModalOpen, onCloseRecipesModal, isHistor
   const [celebrationKey, setCelebrationKey] = useState(0)
   const [showCelebration, setShowCelebration] = useState(false)
   const celebrationTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(() => () => {
+    if (blurTimeout.current) clearTimeout(blurTimeout.current)
+    if (shareFeedbackTimer.current) clearTimeout(shareFeedbackTimer.current)
+    if (celebrationTimer.current) clearTimeout(celebrationTimer.current)
+  }, [])
 
   const recipeRequestRef = useRef(0)
 
@@ -127,10 +144,18 @@ export default function Main({ isRecipesModalOpen, onCloseRecipesModal, isHistor
 
   const renameSavedTag = useCallback((oldTag: string, newTag: string) => {
     const oldKey = oldTag.trim().toLowerCase()
-    setSavedRecipes(prev => prev.map(r => ({
-      ...r,
-      tags: (r.tags || []).map(x => x.trim().toLowerCase() === oldKey ? newTag : x),
-    })))
+    setSavedRecipes(prev => prev.map(r => {
+      const tags: string[] = []
+      const seen = new Set<string>()
+      for (const x of r.tags || []) {
+        const mapped = x.trim().toLowerCase() === oldKey ? newTag : x
+        const key = mapped.trim().toLowerCase()
+        if (seen.has(key)) continue
+        seen.add(key)
+        tags.push(mapped)
+      }
+      return { ...r, tags }
+    }))
   }, [setSavedRecipes])
 
   const viewRecipeFromList = useCallback((entry: RecipeEntry) => {
@@ -163,16 +188,27 @@ export default function Main({ isRecipesModalOpen, onCloseRecipesModal, isHistor
     return false
   }
 
+  // A generated recipe is stale as soon as the ingredient list changes.
+  function clearStaleRecipe() {
+    setRecipe("")
+    setRecipeMeta(null)
+    setPhotoUrl("")
+    setGeneratedDishNames([])
+  }
+
   function addIngredient(ingredient: string) {
     if (!isValidIngredient(ingredient)) {
       setError(t("errorInvalidIngredient"))
+      setErrorIsInput(true)
       return
     }
     if (isSimilarIngredient(ingredient, ingredients)) {
       setError(t("errorDuplicateIngredient"))
+      setErrorIsInput(true)
       return
     }
     setIngredients(prevIngredients => [...prevIngredients, ingredient.trim()])
+    clearStaleRecipe()
   }
 
   const filterSuggestions = useCallback((value: string) => {
@@ -308,24 +344,13 @@ export default function Main({ isRecipesModalOpen, onCloseRecipesModal, isHistor
 
   function removeIngredient(index: number) {
     setIngredients(prevIngredients => prevIngredients.filter((_, i) => i !== index))
+    clearStaleRecipe()
   }
 
   useEffect(() => {
     if (recipeSection.current && recipe)
-      recipeSection.current.scrollIntoView({ behavior: "smooth", block: "start" })
+      recipeSection.current.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" })
   }, [recipe])
-
-  useEffect(() => {
-    if (!recipe) return
-    const currentIngredients = normalizeIngredients(ingredients)
-    const generatedIngredients = normalizeIngredients(recipeMeta?.ingredients)
-    if (JSON.stringify(currentIngredients) !== JSON.stringify(generatedIngredients)) {
-      setRecipe("")
-      setRecipeMeta(null)
-      setPhotoUrl("")
-      setGeneratedDishNames([])
-    }
-  }, [ingredients, recipe, recipeMeta])
 
   function handleGetRecipe(ingredients: string[]) {
     const normalized = normalizeIngredients(ingredients)
@@ -395,6 +420,7 @@ export default function Main({ isRecipesModalOpen, onCloseRecipesModal, isHistor
     setPhotoUrl("")
     setLoading(true)
     setError("")
+    setErrorIsInput(false)
     try {
       const recipeLanguage = detectInputLanguage(ingredients, i18n.language)
       let recipeData = await getRecipeFromGroq(ingredients, recipeLanguage, existingDishes)
@@ -438,10 +464,15 @@ export default function Main({ isRecipesModalOpen, onCloseRecipesModal, isHistor
       const isRateLimited = isRateLimitedError(err)
       const message = err instanceof Error ? err.message : ""
       setError(isRateLimited ? t("errorBusy") : (message || t("errorNoRecipe")))
+      setErrorIsInput(false)
     } finally {
       setLoading(false)
     }
   }
+
+  // The listbox only exists while suggestions show; a dangling aria-controls
+  // would point at an element that is not in the DOM.
+  const isSuggestionListOpen = showSuggestions && suggestions.length > 0
 
   const isDuplicateIngredientFromHistory = duplicateIngredientPrompt?.source === "history"
   const viewingRecipeFromHistory = !viewingRecipe?.fromSaved
@@ -478,13 +509,22 @@ export default function Main({ isRecipesModalOpen, onCloseRecipesModal, isHistor
   const viewerOnSave = viewingRecipe && viewingRecipeFromHistory ? handleSaveViewingRecipe : null
 
   return (
-    <main>
+    <main id="main-content" tabIndex={-1}>
       <form className="add-ingredient-form" onSubmit={handleSubmit} autoComplete="off">
         <div className="input-wrapper">
           <input
             type="text"
             placeholder={t("ingredientPlaceholder")}
             aria-label={t("addIngredient")}
+            role="combobox"
+            aria-expanded={isSuggestionListOpen}
+            aria-controls={isSuggestionListOpen ? SUGGESTIONS_ID : undefined}
+            aria-invalid={errorIsInput || undefined}
+            aria-describedby={errorIsInput ? "ingredient-error" : undefined}
+            aria-autocomplete="list"
+            aria-activedescendant={
+              highlightIndex >= 0 && suggestions[highlightIndex] ? suggestionOptionId(highlightIndex) : undefined
+            }
             name="ingredient"
             value={inputValue}
             onChange={handleInputChange}
@@ -494,10 +534,18 @@ export default function Main({ isRecipesModalOpen, onCloseRecipesModal, isHistor
             autoComplete="off"
           />
           {showSuggestions && suggestions.length > 0 && (
-            <ul className="suggestions-dropdown">
+            <ul
+              className="suggestions-dropdown"
+              id={SUGGESTIONS_ID}
+              role="listbox"
+              aria-label={t("suggestions")}
+            >
               {suggestions.map((item, index) => (
                 <li
                   key={`${item}-${index}`}
+                  id={suggestionOptionId(index)}
+                  role="option"
+                  aria-selected={index === highlightIndex}
                   className={index === highlightIndex ? "highlighted" : ""}
                   onMouseDown={(e) => {
                     e.preventDefault()
@@ -515,46 +563,46 @@ export default function Main({ isRecipesModalOpen, onCloseRecipesModal, isHistor
       </form>
       {ingredients.length ?
         <IngredientsList
-          sectionRef={ingredientsSection}
           ingredients={ingredients}
           getRecipe={handleGetRecipe}
           removeIngredient={removeIngredient}
           loading={loading}
           hasRecipe={Boolean(recipe)}
         /> : null}
-      {loading && (
-        <section className="loading-container" aria-live="polite">
-          <p>{t("generatingRecipe")}</p>
-        </section>
-      )}
-      {error && (
-        <section className="error-container" aria-live="assertive">
-          <p className="error-message">{error}</p>
-          <button onClick={() => setError("")}>{t("errorClose")}</button>
-        </section>
-      )}
+      <section className="loading-container" aria-live="polite" aria-atomic="true">
+        {loading && <p>{t("generatingRecipe")}</p>}
+      </section>
+      <section className="error-container" aria-live="assertive" aria-atomic="true">
+        {error && (
+          <>
+            <p id="ingredient-error" className="error-message">{error}</p>
+            <button type="button" onClick={() => { setError(""); setErrorIsInput(false) }}>{t("errorClose")}</button>
+          </>
+        )}
+      </section>
       {recipe ? (
         <div className="recipe-section">
           <KittyRecipe recipe={recipe} photo={photoUrl} dishName={recipeMeta?.dishName} dishNameEn={recipeMeta?.dishNameEn} sectionRef={recipeSection} />
           <div className="recipe-actions">
-            <button className="recipe-action-btn" onClick={() => recipeMeta && getRecipe(recipeMeta.ingredients, generatedDishNames)} disabled={loading}>
+            <button type="button" className="btn btn--secondary" onClick={() => recipeMeta && getRecipe(recipeMeta.ingredients, generatedDishNames)} disabled={loading}>
               <RefreshIcon />
               {t("regenerate")}
             </button>
-            <button className="recipe-action-btn" onClick={() => downloadRecipe(recipe, recipeMeta?.dishName)}>
+            <button type="button" className="btn btn--secondary" onClick={() => downloadRecipe(recipe, recipeMeta?.dishName)}>
               <DownloadIcon />
               {t("downloadRecipe")}
             </button>
-            <button className="recipe-action-btn" onClick={handleShareRecipe}>
+            <button type="button" className="btn btn--secondary" onClick={handleShareRecipe}>
               <ShareIcon />
               {t("shareRecipe")}
             </button>
             {shareFeedback && (
-              <p className={shareFeedbackIsError ? "recipe-action-feedback error" : "recipe-action-feedback"}>{shareFeedback}</p>
+              <p role="status" className={shareFeedbackIsError ? "recipe-action-feedback error" : "recipe-action-feedback"}>{shareFeedback}</p>
             )}
             {!savedRecipes.some(r => r.recipe === recipe) && recipeMeta && (
               <button
-                className="save-recipe-btn"
+                type="button"
+                className="btn btn--primary"
                 onClick={() => recipeMeta && saveToSaved(recipe, recipeMeta.ingredients, recipeMeta.language, recipeMeta.dishName, recipeMeta.dishNameEn, photoUrl)}
               >
                 {t("saveRecipe")}
@@ -565,43 +613,35 @@ export default function Main({ isRecipesModalOpen, onCloseRecipesModal, isHistor
       ) : null}
 
       {duplicateIngredientPrompt && (
-        <Modal
-          overlayClassName="duplicate-prompt-overlay"
-          modalClassName="duplicate-prompt-modal"
-          ariaLabel={t("duplicateIngredientTitle")}
+        <PromptDialog
+          title={t("duplicateIngredientTitle")}
+          message={isDuplicateIngredientFromHistory ? t("duplicateIngredientHistoryMessage") : t("duplicateIngredientSavedMessage")}
           onClose={() => { setDuplicateIngredientPrompt(null); setPendingIngredients(null) }}
+          t={t}
         >
-          <h3>{t("duplicateIngredientTitle")}</h3>
-          <p>{isDuplicateIngredientFromHistory ? t("duplicateIngredientHistoryMessage") : t("duplicateIngredientSavedMessage")}</p>
-          <div className="duplicate-prompt-actions">
-            <button className="duplicate-btn-primary" onClick={() => handleDuplicateIngredientChoice(true)}>
-              {isDuplicateIngredientFromHistory ? t("duplicateIngredientViewHistory") : t("duplicateIngredientViewSaved")}
-            </button>
-            <button className="duplicate-btn-secondary" onClick={() => handleDuplicateIngredientChoice(false)}>
-              {t("duplicateIngredientGenerateNew")}
-            </button>
-          </div>
-        </Modal>
+          <button type="button" className="btn btn--primary" onClick={() => handleDuplicateIngredientChoice(true)}>
+            {isDuplicateIngredientFromHistory ? t("duplicateIngredientViewHistory") : t("duplicateIngredientViewSaved")}
+          </button>
+          <button type="button" className="btn btn--secondary" onClick={() => handleDuplicateIngredientChoice(false)}>
+            {t("duplicateIngredientGenerateNew")}
+          </button>
+        </PromptDialog>
       )}
 
       {duplicateRecipePrompt && (
-        <Modal
-          overlayClassName="duplicate-prompt-overlay"
-          modalClassName="duplicate-prompt-modal"
-          ariaLabel={t("duplicateRecipeTitle")}
+        <PromptDialog
+          title={t("duplicateRecipeTitle")}
+          message={t("duplicateRecipeMessage")}
           onClose={() => setDuplicateRecipePrompt(null)}
+          t={t}
         >
-          <h3>{t("duplicateRecipeTitle")}</h3>
-          <p>{t("duplicateRecipeMessage")}</p>
-          <div className="duplicate-prompt-actions">
-            <button className="duplicate-btn-primary" onClick={handleViewDuplicateRecipe}>
-              {t("duplicateRecipeView")}
-            </button>
-            <button className="duplicate-btn-secondary" onClick={() => setDuplicateRecipePrompt(null)}>
-              {t("duplicateRecipeCancel")}
-            </button>
-          </div>
-        </Modal>
+          <button type="button" className="btn btn--primary" onClick={handleViewDuplicateRecipe}>
+            {t("duplicateRecipeView")}
+          </button>
+          <button type="button" className="btn btn--secondary" onClick={() => setDuplicateRecipePrompt(null)}>
+            {t("duplicateRecipeCancel")}
+          </button>
+        </PromptDialog>
       )}
 
       {isRecipesModalOpen && (
@@ -639,7 +679,7 @@ export default function Main({ isRecipesModalOpen, onCloseRecipesModal, isHistor
         t={t}
       />
 
-      {showCelebration && <CelebrationEffect key={celebrationKey} />}
+      {showCelebration && !prefersReducedMotion() && <CelebrationEffect key={celebrationKey} />}
     </main>
   )
 }

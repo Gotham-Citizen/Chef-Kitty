@@ -34,8 +34,15 @@ export default function App() {
 
   const closeRecipesModal = useCallback(() => setIsRecipesModalOpen(false), [])
 
+  // Fragment navigation alone does not always move focus to a tabindex="-1"
+  // target, so the skip link focuses main itself.
+  const skipToMain = useCallback(() => {
+    document.getElementById('main-content')?.focus()
+  }, [])
+
   return (
     <>
+      <a className="skip-link" href="#main-content" onClick={skipToMain}>{t("skipToContent")}</a>
       <Header onHistoryClick={openHistory} onSavedClick={openSaved} />
       <Main isRecipesModalOpen={isRecipesModalOpen} onCloseRecipesModal={closeRecipesModal} isHistory={isHistory} />
     </>

@@ -7,11 +7,11 @@ An AI-powered recipe suggestion app. Enter ingredients you have on hand and get 
 
 ## ▶️ Live Demo
 
-<a href="https://gotham-citizen.github.io/Chef-Kitty/">
+<a href="https://chef-kitty.pages.dev/">
   <img src="./media/demo.png" alt="Chef Kitty Gif" width="600">
 </a>
 
-Click the image above or [here](https://gotham-citizen.github.io/Chef-Kitty/) to try it!
+Click the image above or [here](https://chef-kitty.pages.dev/) to try it!
 
 ## Getting Started
 
@@ -29,7 +29,7 @@ npm install
 Create a `.env` file in the project root:
 
 ```
-VITE_WORKER_URL=https://your-worker-url.workers.dev
+VITE_API_URL=https://chef-kitty-proxy.myenglishnameisbennie.workers.dev
 ```
 
 ### Local Worker Setup
@@ -45,22 +45,55 @@ GROQ_API_KEY=your_groq_api_key_here
 2. Start the Worker locally:
 
 ```bash
+cd worker
 npx wrangler dev
 ```
 
-3. In the project root, set `VITE_WORKER_URL` in `.env` to `http://localhost:8787`.
+3. In the project root, set `VITE_API_URL` in `.env` to `http://localhost:8787`.
 
 ### Deploy the Worker
 
 ```bash
+cd worker
 npx wrangler deploy
 ```
 
-Then set `GROQ_API_KEY` as a secret:
+Then set the key as a secret, if it is not set yet:
 
 ```bash
+cd worker
 npx wrangler secret put GROQ_API_KEY
 ```
+
+This deploy uses your own Cloudflare account, the same one that hosts Pages. Run `npx wrangler login` once; it opens the browser. You need no other account and no paid service.
+
+`worker/worker.ts` holds the CORS allow-list. Every origin that calls the API must be in it. The list is `http://localhost:5173`, `http://127.0.0.1:5200` and `https://chef-kitty.pages.dev`. Add a line when the site origin changes, then deploy again.
+
+### Deploy the App
+
+The app is a static Vite build on Cloudflare Pages, at <https://chef-kitty.pages.dev/>. The Pages project is named `chef-kitty` and is connected to this GitHub repository, so Cloudflare builds and deploys on every push to `master`. No deploy secret is needed.
+
+Settings in the Pages project (**Settings** → **Build**):
+
+- **Build command**: `npm run build`
+- **Build output directory**: `dist`
+- **Root directory**: leave empty
+- **Node.js version**: 24. If the project uses the older build image, add `NODE_VERSION` = `24`.
+- **Environment variables**: `VITE_API_URL` in Production and in Preview.
+
+The build needs `VITE_API_URL`, because `vite.config.ts` fails a production build without it and writes its origin into the CSP `connect-src`:
+
+```
+VITE_API_URL=https://chef-kitty-proxy.myenglishnameisbennie.workers.dev
+```
+
+`public/_headers` goes into `dist/` with the build, so the live site gets the security headers.
+
+When this site's origin changes, add it to the allow-list in `worker/worker.ts` and deploy the Worker again. Otherwise the response has no `Access-Control-Allow-Origin` header, and the browser blocks the request.
+
+A Pages project connected to Git rejects a Wrangler direct upload, so this repository has no `npm run deploy` script and CI has no deploy step. CI only checks; Cloudflare deploys.
+
+If the name `chef-kitty` is still held by an old direct-upload project, delete that project and create it again from Git with the same name, so the address does not change.
 
 ### Run Locally
 
@@ -68,7 +101,7 @@ npx wrangler secret put GROQ_API_KEY
 npm run dev
 ```
 
-Opens at `http://localhost:5173`.
+Opens at `http://localhost:5173`. Recipe generation needs the Worker: either the local one (`cd worker && npx wrangler dev`) or the deployed one, set in `.env` as `VITE_API_URL`.
 
 ### Build for Production
 
@@ -77,6 +110,32 @@ npm run typecheck
 npm run build
 npm run preview
 ```
+
+## Scripts
+
+| Command                 | What it does                                                    |
+| ----------------------- | --------------------------------------------------------------- |
+| `npm run dev`           | Start the Vite app                                               |
+| `npm run build`         | Production build                                                 |
+| `npm run preview`       | Serve the production build locally                               |
+| `npm run typecheck`     | TypeScript check, no files written                               |
+| `npm run lint`          | ESLint over the app and components                               |
+| `npm test`              | Vitest: app, component, accessibility and contrast tests         |
+| `npm run test:coverage` | The same tests with a V8 coverage report                         |
+
+## Testing
+
+- App and component tests use Vitest, Testing Library and jsdom. They live in `src/**/*.test.*` and `components/**/*.test.tsx`.
+- `src/a11y.test.tsx` runs axe-core on the English, Chinese and Spanish UI. It checks the initial page, the suggestions list, every dialog (history, saved recipes with tags, duplicate tag, recipe viewer, saved-limit warning and pick list), the loading and error states, the duplicate-ingredient prompt, and the skip link. Colour contrast is off in that run because jsdom has no layout.
+- `src/theme-contrast.test.ts` reads the `:root` tokens from `styles/index.css` and fails when text pairs drop below 4.5:1 or icon pairs below 3:1.
+- `src/dialog-layout.test.ts` reads `styles/index.css` and checks that each dialog title row reserves padding for the floating close button: `padding-right` on the recipe viewer title row, and `padding: 0 calc(var(--touch-target-min) + var(--space-2))` on the centred prompt and saved-limit titles. jsdom has no layout engine, so the test guards the CSS rule that keeps a title clear of the close button at narrow widths.
+- `src/csp.test.ts` checks the CSP meta tag in `index.html`: strict scripts, blocked plugins, and images only from the app and the dish photo hosts.
+
+## Continuous Integration
+
+`.github/workflows/ci.yml` runs on every push and pull request to `master`: install, typecheck, lint, app tests, print the API URL, and build. It does not deploy; the Cloudflare Pages project does that.
+
+The build step uses the `VITE_API_URL` secret when it exists, and falls back to the live Worker URL otherwise, so CI passes without a secret.
 
 ## Features
 
@@ -89,14 +148,16 @@ npm run preview
 - **Saved recipes** — bookmark up to 50 recipes; saving triggers a confetti + cat meme celebration 🎉
 - **Recipe tags & filtering** — assign, edit, rename, and remove custom tags on saved recipes (e.g. `quick`, `spicy`) and filter the saved list by tag chips
 - **Duplicate detection** — if the same ingredient set was already used, you can view the existing recipe or generate a different one
-- **Accessible modals** — all dialogs share a `<Modal>` component with `role="dialog"`, Escape to close, focus trapping, and focus restoration; nested dialogs only respond to the topmost layer
+- **Accessible modals** — all dialogs share a `<Modal>` component with `role="dialog"`, Escape to close, focus trapping, focus restoration, and the page behind them marked `inert`; nested dialogs only respond to the topmost layer
+- **Clear dialog titles at narrow widths** — centred prompt and saved-limit titles reserve padding for the floating close button, and the recipe viewer title row reserves right padding, so titles do not overlap the close button. `src/dialog-layout.test.ts` guards these CSS rules
+- **Accessible by default** — skip link, visible focus rings, 44×44 touch targets, `aria-live` status and error regions, and axe-core tests in all three languages
 - **Trilingual UI & AI responses** — UI follows your browser language; the AI answers in the language of your ingredients
 
 ## How It Works
 
 1. Type ingredients into the form and add them to your list (with autocomplete suggestions).
 2. Once you have at least 4 ingredients, click **Get a recipe**.
-3. The app sends your ingredients to a Cloudflare Worker, which proxies the request to the Groq API (`openai/gpt-oss-20b`) using Structured Outputs with Strict Mode to guarantee a schema-compliant response.
+3. The app sends your ingredients to the Cloudflare Worker (`worker/worker.ts`), which proxies the request to the Groq API (`openai/gpt-oss-20b`) using Structured Outputs with Strict Mode to guarantee a schema-compliant response.
 4. A markdown-formatted recipe is returned and rendered on the page immediately; a matching dish photo is looked up asynchronously (`src/utils/dishImage.ts`) and displayed when it resolves.
 5. Recipes are saved to history right away — the photo is patched into the saved entry once the lookup completes; you can save favorites and view them anytime.
 
@@ -104,19 +165,22 @@ npm run preview
 
 ### Frontend
 
-- **TypeScript** — strict typing across the app, components and Cloudflare Worker (`npm run typecheck`)
+- **TypeScript** — strict typing across the app, components and API (`npm run typecheck`)
 - **React 19** — UI components and hooks
 - **Vite** — dev server and build tooling
 - **react-markdown** — renders the AI's markdown response as styled HTML
 - **pinyin-pro** — pinyin romanization and initials for Chinese ingredient autocomplete (e.g. typing `qie` or `qr` matches `茄子`/`茄` entries); the dictionary chunk is lazy-loaded only when the UI language is Chinese
 - **i18next + react-i18next** — full i18n framework with browser language detection; translations live in `src/utils/locales/{en,zh,es}/translation.ts`
+- **Vitest + Testing Library + jsdom** — unit and component tests, including the modal focus and `inert` behaviour
+- **axe-core** — accessibility checks for the English, Chinese and Spanish UI, plus a layout-free WCAG contrast test for the colour tokens
 
 ### Backend / Infrastructure
 
 - **Groq REST API** — AI recipe generation via direct `fetch` to `openai/gpt-oss-20b` with `strict: true` JSON schema (no SDK)
-- **[Cloudflare Workers](https://workers.cloudflare.com/)** — serverless API proxy (keeps the Groq API key server-side)
-- **Wrangler** — Cloudflare Workers CLI for local dev and deployment
-- **GitHub Actions** — CI/CD pipeline to build and deploy to GitHub Pages
+- **Cloudflare Workers** — serverless proxy that keeps the Groq API key off the client
+- **Wrangler** — local dev and deployment for the Worker
+- **Cloudflare Pages** — static hosting for the app; `public/_headers` sets the response headers
+- **GitHub Actions** — CI checks: typecheck, lint, app and API tests, build
 
 ## Project Structure
 
@@ -125,20 +189,29 @@ npm run preview
 ├── vite.config.ts              # Vite configuration
 ├── eslint.config.ts            # ESLint flat config
 ├── tsconfig.json               # TypeScript project config
+├── public/
+│   └── _headers                # Security headers Cloudflare Pages sends
 ├── styles/
 │   └── index.css               # Global styles
 ├── src/
 │   ├── index.tsx               # React mount point
 │   ├── App.tsx                 # Root component (history/saved modal state)
 │   ├── types.ts                # Shared domain types
-│   ├── ai.ts                   # API client (fetch to Worker)
+│   ├── ai.ts                   # API client (fetch to the Worker)
 │   ├── ingredients.ts          # Trilingual autocomplete ingredient list
+│   ├── a11y.test.tsx           # axe-core checks (en, zh, es)
+│   ├── theme-contrast.test.ts  # WCAG contrast check for the token pairs
+│   ├── dialog-layout.test.ts   # CSS check: dialog titles clear the close button
+│   ├── csp.test.ts             # CSP meta tag checks
 │   └── utils/
 │       ├── dishImage.ts         # Dish photo lookup (TheMealDB → Wikimedia Commons)
 │       ├── i18n.ts             # i18next setup + detectInputLanguage()
 │       ├── levenshtein.ts      # Levenshtein distance/similarity helpers
 │       ├── pinyin.ts           # Pinyin/initial conversion for zh autocomplete
 │       ├── useLocalStorage.ts  # localStorage-backed state hook
+│       ├── markdown.ts         # Normalise escaped newlines in AI markdown
+│       ├── recipeShare.ts      # Download and native share helpers
+│       ├── reducedMotion.ts    # prefers-reduced-motion helper
 │       └── locales/
 │           ├── en/translation.ts   # English translations
 │           ├── zh/translation.ts   # Chinese translations
@@ -149,19 +222,20 @@ npm run preview
 │   ├── IngredientsList.tsx     # Ingredient list + "Get recipe" trigger
 │   ├── KittyRecipe.tsx         # Rendered recipe output
 │   ├── Modal.tsx               # Shared accessible dialog (Escape, focus trap, focus restore)
+│   ├── DialogCloseButton.tsx   # Shared floating close button for dialogs
+│   ├── PromptDialog.tsx        # Shared centred prompt dialog (duplicate checks)
 │   ├── RecipesModal.tsx        # History/saved recipes modal
 │   ├── SavedLimitModal.tsx     # Save-limit overflow modal
 │   ├── RecipeViewer.tsx        # Fullscreen recipe modal
 │   ├── CelebrationEffect.tsx   # Confetti + cat meme animation
-│   └── Icons.tsx               # Shared SVG icons
-├── worker/                     # Cloudflare Worker (API proxy)
-│   ├── worker.ts               # Worker logic: CORS, validation, Groq calls
+│   ├── Icons.tsx               # Shared SVG icons
+│   └── *.test.tsx              # Component tests (Testing Library)
+├── worker/                     # Cloudflare Worker API proxy
+│   ├── worker.ts               # CORS allow-list, request checks, Groq calls
 │   ├── prompts.ts              # System/user prompt templates (en, zh & es)
-│   ├── wrangler.toml           # Wrangler configuration
-│   ├── .dev.vars               # Local secrets (gitignored)
-│   └── .dev.vars.example       # Template for local secrets
+│   └── wrangler.toml           # Worker name and config
 ├── .github/workflows/
-│   └── deploy.yml              # GitHub Actions CI/CD
+│   └── ci.yml                  # CI checks (Cloudflare Pages deploys)
 └── media/
     ├── chef_kitten.png         # Logo
     ├── demo.png
@@ -186,4 +260,35 @@ To add a new language, add a translation file under `src/utils/locales/`, regist
 
 ## Security Note
 
-The Groq API key is stored server-side in the [Cloudflare Worker](https://dash.cloudflare.com/login) (set via `wrangler secret put` or `.dev.vars`). The client only knows the Worker URL. CORS is configured to only allow requests from the dev server and the production GitHub Pages domain.
+The Groq API key is stored in the Cloudflare Worker as a secret (`npx wrangler secret put GROQ_API_KEY`), or in `worker/.dev.vars` locally. The client only knows the Worker URL. `worker/worker.ts` holds the CORS allow-list: `http://localhost:5173`, `http://127.0.0.1:5200` and `https://chef-kitty.pages.dev`. A request from any other origin gets no `Access-Control-Allow-Origin` header, so the browser blocks it.
+
+The Worker answers only `POST` and `OPTIONS`; other methods get `405`. The body must hold a non-empty `ingredients` array, or the Worker answers `400`.
+
+## Security Headers
+
+The app is hosted on Cloudflare Pages, which sends HTTP response headers from `public/_headers`. Vite copies that file to `dist/_headers` at build time. The live site gets:
+
+- `Strict-Transport-Security: max-age=31536000; includeSubDomains`
+- `X-Content-Type-Options: nosniff`
+- `Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()`
+- `Referrer-Policy: strict-origin-when-cross-origin`
+- `Content-Security-Policy: frame-ancestors 'none'`
+
+`index.html` still carries the main Content-Security-Policy in a `<meta>` tag: `default-src`, `script-src`, `img-src`, `connect-src` and the rest. `vite.config.ts` rewrites its `connect-src` to the origin of `VITE_API_URL` at build time, and a static `_headers` file cannot do that rewrite. A meta tag cannot set `frame-ancestors`, so that directive is in `_headers`. The browser applies both policies and blocks a request if either one blocks it.
+
+Check the live response at any time:
+
+```bash
+curl -sI https://chef-kitty.pages.dev/ | grep -iE 'content-security-policy|strict-transport|x-content-type|permissions-policy|referrer-policy'
+```
+
+### Clickjacking guard and residual risk
+
+`frame-ancestors 'none'` stops other sites from framing the page. `src/index.tsx` also checks `window.top !== window.self` and does not render the app inside a frame. That check is a second guard, in case a host drops the header. The app is a JavaScript single-page app, so such a frame is blank and has nothing to click.
+
+The header is the security boundary. The client-side check is a backup:
+
+- A browser with JavaScript turned off shows a blank page, so there is no clickjacking target. The guard depends on this.
+- The guard is client-side code. It does not protect non-HTML files, and it must run on every new page that adds content without JavaScript.
+- The app has no sign-in, payment, or account deletion. The realistic abuse is tricking a user into clicking "Get a recipe" (which spends API quota) or "Share"/"Download" in an invisible frame. That risk is low but not zero.
+- HSTS `includeSubDomains` covers subdomains of the host that sends it. On `chef-kitty.pages.dev` it covers only that host. Point a custom domain at the Pages project to cover your own subdomains.

@@ -72,7 +72,7 @@ function buildSystemPrompt(language: RecipeLanguage, existingDishes: string[]): 
 const ALLOWED_ORIGINS = [
     'http://localhost:5173',
     'http://127.0.0.1:5200',
-    'https://gotham-citizen.github.io',
+    'https://chef-kitty.pages.dev',
 ]
 
 function getCorsHeaders(request: Request): Record<string, string> {

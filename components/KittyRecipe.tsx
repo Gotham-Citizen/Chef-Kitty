@@ -15,9 +15,19 @@ interface KittyRecipeProps {
 function KittyRecipe({ recipe, photo, dishName, dishNameEn, sectionRef }: KittyRecipeProps) {
   const { t } = useTranslation()
   return (
-    <section className='suggested-recipe-container' ref={sectionRef} aria-live='polite'>
+    <section className='suggested-recipe-container' ref={sectionRef}>
       <h2>{t("chefRecommends")} </h2>
-      {photo && <img className="recipe-photo" src={photo} alt={dishName || dishNameEn || t("dishPhotoAlt")} />}
+      {/* Short live region: announce that a recipe is ready, not the whole text. */}
+      <p className='sr-only' role='status'>{t("recipeReady")}</p>
+      {photo && (
+        <img
+          className="recipe-photo"
+          src={photo}
+          alt={dishName || dishNameEn || t("dishPhotoAlt")}
+          loading="lazy"
+          decoding="async"
+        />
+      )}
       <ReactMarkdown>{normalizeMarkdown(recipe)}</ReactMarkdown>
     </section>
   )

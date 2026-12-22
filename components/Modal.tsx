@@ -29,6 +29,25 @@ export default function Modal({ onClose, overlayClassName = "", modalClassName =
     const token = {}
     modalStack.push(token)
     const previousFocus = document.activeElement
+
+    // Hide everything outside this dialog from screen readers and the tab order.
+    // Walk up from the panel and inert each sibling level, so nested dialogs
+    // leave only the topmost one usable. `inert` covers modern browsers;
+    // aria-hidden is the fallback for older ones.
+    const hidden: Array<{ el: HTMLElement; ariaHidden: string | null }> = []
+    let node: HTMLElement | null = panel
+    while (node && node.parentElement && node.parentElement !== document.body) {
+      const parent: HTMLElement = node.parentElement
+      for (const sibling of Array.from(parent.children)) {
+        if (sibling === node || !(sibling instanceof HTMLElement)) continue
+        if (sibling.hasAttribute("inert")) continue
+        hidden.push({ el: sibling, ariaHidden: sibling.getAttribute("aria-hidden") })
+        sibling.setAttribute("inert", "")
+        sibling.setAttribute("aria-hidden", "true")
+      }
+      node = parent
+    }
+
     panel.focus()
 
     function getFocusableElements(): HTMLElement[] {
@@ -72,6 +91,11 @@ export default function Modal({ onClose, overlayClassName = "", modalClassName =
       document.removeEventListener("keydown", handleKeyDown)
       const index = modalStack.indexOf(token)
       if (index > -1) modalStack.splice(index, 1)
+      for (const { el, ariaHidden } of hidden) {
+        el.removeAttribute("inert")
+        if (ariaHidden === null) el.removeAttribute("aria-hidden")
+        else el.setAttribute("aria-hidden", ariaHidden)
+      }
       if (previousFocus instanceof HTMLElement) previousFocus.focus()
     }
   }, [])
