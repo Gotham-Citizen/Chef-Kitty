@@ -315,6 +315,7 @@ function RecipesModal({ recipes, isHistory, savedLimit, onDelete, onViewRecipe, 
       {duplicateTagPrompt && (
         <PromptDialog
           title={t("duplicateTagTitle")}
+          singleLineTitle
           message={
             duplicateTagPrompt.mode === "onRecipe"
               ? t("duplicateTagOnRecipeMessage", { tag: duplicateTagPrompt.existingTag })

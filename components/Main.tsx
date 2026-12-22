@@ -352,27 +352,20 @@ export default function Main({ isRecipesModalOpen, onCloseRecipesModal, isHistor
       recipeSection.current.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" })
   }, [recipe])
 
+  function findSameIngredients(list: RecipeEntry[], normalized: string[]): RecipeEntry | undefined {
+    return list.find(r => JSON.stringify(normalized) === JSON.stringify(normalizeIngredients(r.ingredients)))
+  }
+
   function handleGetRecipe(ingredients: string[]) {
     const normalized = normalizeIngredients(ingredients)
 
-    const savedMatch = savedRecipes.find(r => {
-      const rNorm = normalizeIngredients(r.ingredients)
-      return JSON.stringify(normalized) === JSON.stringify(rNorm)
-    })
-    if (savedMatch) {
-      setDuplicateIngredientPrompt({ ...savedMatch, source: "saved" })
-      setPendingIngredients(ingredients)
-      return
-    }
-
-    const historyMatch = history.find(r => {
-      const rNorm = normalizeIngredients(r.ingredients)
-      return JSON.stringify(normalized) === JSON.stringify(rNorm)
-    })
-    if (historyMatch) {
-      setDuplicateIngredientPrompt({ ...historyMatch, source: "history" })
-      setPendingIngredients(ingredients)
-      return
+    for (const [list, source] of [[savedRecipes, "saved"], [history, "history"]] as const) {
+      const match = findSameIngredients(list, normalized)
+      if (match) {
+        setDuplicateIngredientPrompt({ ...match, source })
+        setPendingIngredients(ingredients)
+        return
+      }
     }
 
     getRecipe(ingredients)
@@ -596,9 +589,6 @@ export default function Main({ isRecipesModalOpen, onCloseRecipesModal, isHistor
               <ShareIcon />
               {t("shareRecipe")}
             </button>
-            {shareFeedback && (
-              <p role="status" className={shareFeedbackIsError ? "recipe-action-feedback error" : "recipe-action-feedback"}>{shareFeedback}</p>
-            )}
             {!savedRecipes.some(r => r.recipe === recipe) && recipeMeta && (
               <button
                 type="button"
@@ -609,6 +599,8 @@ export default function Main({ isRecipesModalOpen, onCloseRecipesModal, isHistor
               </button>
             )}
           </div>
+          {/* Always mounted so screen readers announce the text when it appears. */}
+          <p role="status" className={shareFeedbackIsError ? "recipe-action-feedback error" : "recipe-action-feedback"}>{shareFeedback}</p>
         </div>
       ) : null}
 

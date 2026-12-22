@@ -65,9 +65,9 @@ cd worker
 npx wrangler secret put GROQ_API_KEY
 ```
 
-This deploy uses your own Cloudflare account, the same one that hosts Pages. Run `npx wrangler login` once; it opens the browser. You need no other account and no paid service.
+This deploy uses your own Cloudflare account, the same one that hosts Pages. Run `npx wrangler login` once; it opens the browser. You need no other account and no paid service. The Worker uses a Durable Object (`RateLimiter`) for the rate limit. `worker/wrangler.toml` declares the binding and the migration, so `npx wrangler deploy` creates it; no extra setup step is needed.
 
-`worker/worker.ts` holds the CORS allow-list. Every origin that calls the API must be in it. The list is `http://localhost:5173`, `http://127.0.0.1:5200` and `https://chef-kitty.pages.dev`. Add a line when the site origin changes, then deploy again.
+`worker/worker.ts` holds the CORS allow-list. Every origin that calls the API must be in it. The list is `http://localhost:5173` and `https://chef-kitty.pages.dev`. Add a line when the site origin changes, then deploy again. The dev server always uses port 5173 (`server.strictPort` in `vite.config.ts`), so it does not move to a port the Worker rejects when 5173 is busy; stop the other process on 5173 and start again.
 
 ### Deploy the App
 
@@ -81,7 +81,7 @@ Settings in the Pages project (**Settings** → **Build**):
 - **Node.js version**: 24. If the project uses the older build image, add `NODE_VERSION` = `24`.
 - **Environment variables**: `VITE_API_URL` in Production and in Preview.
 
-The build needs `VITE_API_URL`, because `vite.config.ts` fails a production build without it and writes its origin into the CSP `connect-src`:
+The build needs `VITE_API_URL`, because `vite.config.ts` fails a production build without it. The build writes the `VITE_API_URL` origin and the two dish photo lookup hosts (`https://www.themealdb.com` and `https://commons.wikimedia.org`) into the CSP `connect-src`:
 
 ```
 VITE_API_URL=https://chef-kitty-proxy.myenglishnameisbennie.workers.dev
@@ -101,7 +101,7 @@ If the name `chef-kitty` is still held by an old direct-upload project, delete t
 npm run dev
 ```
 
-Opens at `http://localhost:5173`. Recipe generation needs the Worker: either the local one (`cd worker && npx wrangler dev`) or the deployed one, set in `.env` as `VITE_API_URL`.
+Opens at `http://localhost:5173`. If 5173 is in use, the dev server stops with an error instead of using the next port, because the Worker allow-list only accepts port 5173. Recipe generation needs the Worker: either the local one (`cd worker && npx wrangler dev`) or the deployed one, set in `.env` as `VITE_API_URL`.
 
 ### Build for Production
 
@@ -130,6 +130,7 @@ npm run preview
 - `src/theme-contrast.test.ts` reads the `:root` tokens from `styles/index.css` and fails when text pairs drop below 4.5:1 or icon pairs below 3:1.
 - `src/dialog-layout.test.ts` reads `styles/index.css` and checks that each dialog title row reserves padding for the floating close button: `padding-right` on the recipe viewer title row, and `padding: 0 calc(var(--touch-target-min) + var(--space-2))` on the centred prompt and saved-limit titles. jsdom has no layout engine, so the test guards the CSS rule that keeps a title clear of the close button at narrow widths.
 - `src/csp.test.ts` checks the CSP meta tag in `index.html`: strict scripts, blocked plugins, and images only from the app and the dish photo hosts.
+- `src/worker.test.ts` tests the Cloudflare Worker: CORS headers for allowed and disallowed origins, the request limits (50 ingredients, 100 characters per ingredient, 16 KB body), the rate limit (429 after 10 requests per minute from one IP, with `Retry-After`), and that the Groq error response omits the upstream status.
 
 ## Continuous Integration
 
@@ -203,6 +204,7 @@ The build step uses the `VITE_API_URL` secret when it exists, and falls back to 
 │   ├── theme-contrast.test.ts  # WCAG contrast check for the token pairs
 │   ├── dialog-layout.test.ts   # CSS check: dialog titles clear the close button
 │   ├── csp.test.ts             # CSP meta tag checks
+│   ├── worker.test.ts          # Worker tests: CORS, request limits, rate limit
 │   └── utils/
 │       ├── dishImage.ts         # Dish photo lookup (TheMealDB → Wikimedia Commons)
 │       ├── i18n.ts             # i18next setup + detectInputLanguage()
@@ -231,9 +233,9 @@ The build step uses the `VITE_API_URL` secret when it exists, and falls back to 
 │   ├── Icons.tsx               # Shared SVG icons
 │   └── *.test.tsx              # Component tests (Testing Library)
 ├── worker/                     # Cloudflare Worker API proxy
-│   ├── worker.ts               # CORS allow-list, request checks, Groq calls
+│   ├── worker.ts               # CORS allow-list, request limits, rate limit, Groq calls
 │   ├── prompts.ts              # System/user prompt templates (en, zh & es)
-│   └── wrangler.toml           # Worker name and config
+│   └── wrangler.toml           # Worker name, config and Durable Object binding
 ├── .github/workflows/
 │   └── ci.yml                  # CI checks (Cloudflare Pages deploys)
 └── media/
@@ -260,9 +262,11 @@ To add a new language, add a translation file under `src/utils/locales/`, regist
 
 ## Security Note
 
-The Groq API key is stored in the Cloudflare Worker as a secret (`npx wrangler secret put GROQ_API_KEY`), or in `worker/.dev.vars` locally. The client only knows the Worker URL. `worker/worker.ts` holds the CORS allow-list: `http://localhost:5173`, `http://127.0.0.1:5200` and `https://chef-kitty.pages.dev`. A request from any other origin gets no `Access-Control-Allow-Origin` header, so the browser blocks it.
+The Groq API key is stored in the Cloudflare Worker as a secret (`npx wrangler secret put GROQ_API_KEY`), or in `worker/.dev.vars` locally. The client only knows the Worker URL. `worker/worker.ts` holds the CORS allow-list: `http://localhost:5173` and `https://chef-kitty.pages.dev`. A request from any other origin gets no `Access-Control-Allow-Origin` header, so the browser blocks it.
 
-The Worker answers only `POST` and `OPTIONS`; other methods get `405`. The body must hold a non-empty `ingredients` array, or the Worker answers `400`.
+The Worker answers only `POST` and `OPTIONS`; other methods get `405`. The body must hold a non-empty `ingredients` array, or the Worker answers `400`. Requests are limited to 50 ingredients, 100 characters per ingredient and a 16 KB body. A request over these limits gets `400` (ingredients) or `413` (body).
+
+The Worker also limits each IP address to 10 `POST` requests per minute. A Durable Object (`RateLimiter` in `worker/worker.ts`, bound in `worker/wrangler.toml`) keeps one counter per IP in storage, so all Worker instances share it and the count survives restarts. A request over the limit gets `429` with `{"error":"Too many requests"}` and a `Retry-After` header.
 
 ## Security Headers
 
@@ -274,7 +278,7 @@ The app is hosted on Cloudflare Pages, which sends HTTP response headers from `p
 - `Referrer-Policy: strict-origin-when-cross-origin`
 - `Content-Security-Policy: frame-ancestors 'none'`
 
-`index.html` still carries the main Content-Security-Policy in a `<meta>` tag: `default-src`, `script-src`, `img-src`, `connect-src` and the rest. `vite.config.ts` rewrites its `connect-src` to the origin of `VITE_API_URL` at build time, and a static `_headers` file cannot do that rewrite. A meta tag cannot set `frame-ancestors`, so that directive is in `_headers`. The browser applies both policies and blocks a request if either one blocks it.
+`index.html` still carries the main Content-Security-Policy in a `<meta>` tag: `default-src`, `script-src`, `img-src`, `connect-src` and the rest. `vite.config.ts` rewrites its `connect-src` at build time to `'self'`, the origin of `VITE_API_URL`, and the two dish photo lookup hosts (`https://www.themealdb.com` and `https://commons.wikimedia.org`), and a static `_headers` file cannot do that rewrite. In dev, the dev server adds only `ws:` and `wss:` for hot reload. A meta tag cannot set `frame-ancestors`, so that directive is in `_headers`. The browser applies both policies and blocks a request if either one blocks it.
 
 Check the live response at any time:
 

@@ -104,4 +104,26 @@ describe('Main', () => {
     expect(input).not.toHaveAttribute('aria-invalid')
     expect(input).not.toHaveAttribute('aria-describedby')
   })
+
+  it('announces share feedback through a mounted status region', async () => {
+    stubRecipeApi('# Tomato Egg Rice\n\n- 2 eggs', 'Tomato Egg Rice')
+    const user = userEvent.setup()
+    render(<Main isRecipesModalOpen={false} onCloseRecipesModal={vi.fn()} isHistory />)
+
+    const input = screen.getByLabelText('Add ingredient')
+    for (const ingredient of ['egg', 'tomato', 'onion', 'rice']) {
+      await user.type(input, `${ingredient}{Enter}`)
+    }
+    await user.click(screen.getByRole('button', { name: 'Get a recipe' }))
+    await screen.findByRole('heading', { name: 'Tomato Egg Rice' })
+
+    // Mounted before any text exists, so screen readers watch it from the start.
+    const feedback = document.querySelector<HTMLElement>('.recipe-action-feedback')
+    expect(feedback).toHaveAttribute('role', 'status')
+    expect(feedback).toBeEmptyDOMElement()
+
+    await user.click(screen.getByRole('button', { name: 'Share' }))
+
+    expect(feedback).toHaveTextContent("Copied to clipboard!")
+  })
 })
