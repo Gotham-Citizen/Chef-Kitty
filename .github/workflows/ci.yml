@@ -1,0 +1,60 @@
+name: CI
+
+# Checks only. Cloudflare Pages builds and deploys this project through its Git
+# integration on every push to master, so this workflow does not deploy. A
+# Git-connected Pages project rejects a Wrangler direct upload.
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      # A plain install: eslint-plugin-react-hooks@7.1.1 accepts eslint@10.
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      # Runs the app's Vitest suite with React Testing Library: the API client,
+      # small utils and two components. It needs no API key and no running server.
+      - name: Test app
+        run: npm test
+
+      # Prints the API URL the build will use. It falls back to the live Worker
+      # URL, the same value the build step uses, so a fork or a repository
+      # without the VITE_API_URL secret still passes.
+      - name: Show API URL
+        run: |
+          if [ -z "${VITE_API_URL}" ]; then
+            echo "::error::VITE_API_URL is empty, and the fallback did not apply."
+            exit 1
+          fi
+          echo "API URL: ${VITE_API_URL}"
+        env:
+          VITE_API_URL: ${{ secrets.VITE_API_URL || 'https://chef-kitty-proxy.myenglishnameisbennie.workers.dev' }}
+
+      # The same build Cloudflare Pages runs, so a build break shows up here and
+      # not only in the Pages log. public/_headers lands in dist/_headers.
+      - name: Build
+        run: npm run build
+        env:
+          VITE_API_URL: ${{ secrets.VITE_API_URL || 'https://chef-kitty-proxy.myenglishnameisbennie.workers.dev' }}
