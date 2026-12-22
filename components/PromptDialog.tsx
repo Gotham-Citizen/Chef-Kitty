@@ -8,10 +8,11 @@ interface PromptDialogProps {
   message: string
   onClose: () => void
   t: Translate
+  singleLineTitle?: boolean
   children: ReactNode
 }
 
-export default function PromptDialog({ title, message, onClose, t, children }: PromptDialogProps) {
+export default function PromptDialog({ title, message, onClose, t, singleLineTitle = false, children }: PromptDialogProps) {
   return (
     <Modal
       overlayClassName="overlay duplicate-prompt-overlay"
@@ -20,7 +21,7 @@ export default function PromptDialog({ title, message, onClose, t, children }: P
       onClose={onClose}
     >
       <DialogCloseButton onClick={onClose} label={t("closeDialog")} />
-      <h2>{title}</h2>
+      <h2 className={singleLineTitle ? "prompt-title--nowrap" : undefined}>{title}</h2>
       <p>{message}</p>
       <div className="duplicate-prompt-actions">{children}</div>
     </Modal>

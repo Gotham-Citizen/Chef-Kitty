@@ -28,7 +28,11 @@ function LazyMarkdown({ content, t }: { content: string; t: Translate }) {
     if (parsed) return
     const normalized = normalizeMarkdown(content)
     const id = setTimeout(() => {
-      const el = <ReactMarkdown>{normalized}</ReactMarkdown>
+      const el = (
+        <ReactMarkdown components={{ h1: ({ children }) => <h2>{children}</h2> }}>
+          {normalized}
+        </ReactMarkdown>
+      )
       markdownCache.set(normalized, el)
       trimCache()
       setParsed(el)
@@ -58,7 +62,6 @@ interface RecipeViewerProps {
 
 function RecipeViewer({ recipe, onClose, t, isSaved, onSave, photo, dishName, dishNameEn }: RecipeViewerProps) {
   const [shareFeedback, setShareFeedback] = useState("")
-  const [shareFeedbackIsError, setShareFeedbackIsError] = useState(false)
   const shareFeedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => () => {
@@ -73,7 +76,6 @@ function RecipeViewer({ recipe, onClose, t, isSaved, onSave, photo, dishName, di
     const result = await shareRecipe(recipe, title)
     if (!result) {
       setShareFeedback(t("copyFailed"))
-      setShareFeedbackIsError(true)
       if (shareFeedbackTimer.current) clearTimeout(shareFeedbackTimer.current)
       shareFeedbackTimer.current = setTimeout(() => setShareFeedback(""), 3000)
     }
@@ -116,15 +118,14 @@ function RecipeViewer({ recipe, onClose, t, isSaved, onSave, photo, dishName, di
             <ShareIcon />
             {t("shareRecipe")}
           </button>
-          {shareFeedback && (
-            <p role="status" className={shareFeedbackIsError ? "recipe-action-feedback error" : "recipe-action-feedback"}>{shareFeedback}</p>
-          )}
           {!isSaved && onSave && (
             <button type="button" className="btn btn--primary" onClick={onSave}>
               {t("saveRecipe")}
             </button>
           )}
         </div>
+        {/* Always mounted so screen readers announce the text when it appears. */}
+        <p role="status" className="recipe-action-feedback error">{shareFeedback}</p>
       </div>
     </Modal>
   )

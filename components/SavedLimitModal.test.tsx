@@ -32,7 +32,9 @@ describe('SavedLimitModal', () => {
 
     await user.click(screen.getByRole('button', { name: 'Delete a recipe to save this one' }))
 
-    expect(screen.getByRole('heading', { name: 'Choose a recipe to delete' })).toBeInTheDocument()
+    const heading = screen.getByRole('heading', { name: 'Choose a recipe to delete' })
+    expect(heading).toBeInTheDocument()
+    expect(heading).toHaveFocus()
     expect(screen.getByText('egg, tomato')).toBeInTheDocument()
   })
 
