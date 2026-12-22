@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { TrashIcon } from "./Icons"
 import DialogCloseButton from "./DialogCloseButton"
 import Modal from "./Modal"
@@ -15,7 +15,13 @@ interface SavedLimitModalProps {
 
 function SavedLimitModal({ recipes, limit, onDelete, onCancel, t }: SavedLimitModalProps) {
   const [step, setStep] = useState<"warning" | "pick">("warning")
+  const headingRef = useRef<HTMLHeadingElement>(null)
   const ariaLabel = step === "warning" ? t("saveLimitTitle") : t("saveLimitPickTitle")
+
+  // The button that changed the step is gone, so move focus to the new heading.
+  useEffect(() => {
+    if (step === "pick") headingRef.current?.focus()
+  }, [step])
 
   return (
     <Modal
@@ -40,7 +46,7 @@ function SavedLimitModal({ recipes, limit, onDelete, onCancel, t }: SavedLimitMo
         </>
       ) : (
         <>
-          <h2>{t("saveLimitPickTitle")}</h2>
+          <h2 ref={headingRef} tabIndex={-1}>{t("saveLimitPickTitle")}</h2>
           <p>{t("saveLimitPickHint")}</p>
           <ul className="saved-limit-list">
             {recipes.map(recipe => (

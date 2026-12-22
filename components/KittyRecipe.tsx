@@ -28,7 +28,10 @@ function KittyRecipe({ recipe, photo, dishName, dishNameEn, sectionRef }: KittyR
           decoding="async"
         />
       )}
-      <ReactMarkdown>{normalizeMarkdown(recipe)}</ReactMarkdown>
+      {/* Map markdown h1 to h2: the page already has one h1 in the header. */}
+      <ReactMarkdown components={{ h1: ({ children }) => <h2>{children}</h2> }}>
+        {normalizeMarkdown(recipe)}
+      </ReactMarkdown>
     </section>
   )
 }
