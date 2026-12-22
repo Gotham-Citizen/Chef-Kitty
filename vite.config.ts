@@ -24,17 +24,23 @@ function apiOrigin(rawUrl: string | undefined): string | null {
   }
 }
 
-// Rewrites the CSP `connect-src` to the API origin taken from VITE_API_URL at
-// build time, so the policy does not allow every https host. The dev server
-// also needs ws/wss for HMR. A production build fails without VITE_API_URL; the
-// dev server keeps the wide source policy and logs a warning.
+// Dish photo lookup hosts (src/utils/dishImage.ts). The browser fetches JSON from
+// these two hosts, so connect-src must list them; the image files they return
+// come from the same hosts or upload.wikimedia.org, which img-src already allows.
+const PHOTO_LOOKUP_HOSTS = 'https://www.themealdb.com https://commons.wikimedia.org'
+
+// Rewrites the CSP `connect-src` to the API origin taken from VITE_API_URL plus
+// the photo lookup hosts at build time, so the policy does not allow every
+// https host. The dev server also needs ws/wss for HMR. A production build fails
+// without VITE_API_URL; the dev server keeps the wide source policy and logs a
+// warning.
 function cspApiOrigin(command: 'build' | 'serve', origin: string | null): Plugin {
   return {
     name: 'csp-api-origin',
     transformIndexHtml(html: string) {
       const devSockets = command === 'serve' ? ' ws: wss:' : ''
       const connect = origin
-        ? `connect-src 'self' ${origin}${devSockets};`
+        ? `connect-src 'self' ${origin} ${PHOTO_LOOKUP_HOSTS}${devSockets};`
         : `connect-src 'self' https:${devSockets};`
       return html.replace(/connect-src 'self'[^;]*;/, connect)
     },
@@ -53,6 +59,9 @@ export default defineConfig(({ command, mode }) => {
 
   return {
     plugins: [react(), relaxCspForDev(), cspApiOrigin(command, origin)],
+    // dev server only: the Worker CORS allow-list names port 5173, so fail
+    // instead of quietly moving to another port that the Worker will reject.
+    server: { port: 5173, strictPort: true },
     // Cloudflare Pages serves the app from the domain root.
     base: '/',
   }

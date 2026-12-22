@@ -53,4 +53,16 @@ describe('Content-Security-Policy meta tag', () => {
       ].sort(),
     )
   })
+
+  it('allows connect only to the app, the API origin and the photo lookup hosts', () => {
+    // vite.config.ts adds the VITE_API_URL origin and, in dev, ws:/wss: for HMR.
+    expect(meta.get('connect-src')).toEqual(
+      [
+        "'self'",
+        'https://commons.wikimedia.org',
+        'https://www.themealdb.com',
+      ].sort(),
+    )
+    expect(meta.get('connect-src')).not.toContain('https:')
+  })
 })

@@ -1,8 +1,18 @@
 import { SYSTEM_PROMPT_TEMPLATES, EXISTING_DISH_TEMPLATES, USER_MESSAGE_TEMPLATES } from './prompts'
 import type { RecipeApiResponse, RecipeLanguage } from '../src/types'
 
+interface RateLimiterStub {
+    fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>
+}
+
+export interface RateLimiterNamespace {
+    idFromName(name: string): unknown
+    get(id: unknown): RateLimiterStub
+}
+
 interface Env {
     GROQ_API_KEY: string
+    RATE_LIMITER: RateLimiterNamespace
 }
 
 interface GroqMessage {
@@ -71,17 +81,74 @@ function buildSystemPrompt(language: RecipeLanguage, existingDishes: string[]): 
 
 const ALLOWED_ORIGINS = [
     'http://localhost:5173',
-    'http://127.0.0.1:5200',
     'https://chef-kitty.pages.dev',
 ]
 
 function getCorsHeaders(request: Request): Record<string, string> {
     const origin = request.headers.get('Origin')
-    const isAllowed = ALLOWED_ORIGINS.includes(origin ?? '')
-    return {
-        'Access-Control-Allow-Origin': isAllowed ? (origin ?? '') : '',
+    const headers: Record<string, string> = {
         'Access-Control-Allow-Methods': 'POST, OPTIONS',
         'Access-Control-Allow-Headers': 'Content-Type',
+    }
+    if (origin && ALLOWED_ORIGINS.includes(origin)) {
+        headers['Access-Control-Allow-Origin'] = origin
+    }
+    return headers
+}
+
+// Request limits: stop an abusive caller from sending huge prompts to Groq.
+const MAX_INGREDIENTS = 50
+const MAX_INGREDIENT_LENGTH = 100
+const MAX_BODY_BYTES = 16_384
+
+function jsonError(corsHeaders: Record<string, string>, status: number, error: string): Response {
+    return new Response(JSON.stringify({ error }), {
+        status,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    })
+}
+
+const RATE_LIMIT_MAX = 10
+const RATE_LIMIT_WINDOW_MS = 60_000
+
+interface RateLimitState {
+    storage: {
+        get<T>(key: string): Promise<T | undefined>
+        put<T>(key: string, value: T): Promise<void>
+    }
+}
+
+interface RateBucket {
+    count: number
+    resetAt: number
+}
+
+interface RateLimitResult {
+    allowed: boolean
+    retryAfterSeconds: number
+}
+
+// One Durable Object per IP. Cloudflare sends every request for the same IP to
+// the same object, so all Worker instances share one counter, and the count is
+// saved in Durable Object storage so it survives restarts.
+export class RateLimiter {
+    constructor(private readonly state: RateLimitState) {}
+
+    async fetch(): Promise<Response> {
+        const now = Date.now()
+        const saved = await this.state.storage.get<RateBucket>('bucket')
+        const bucket = saved && saved.resetAt > now
+            ? saved
+            : { count: 0, resetAt: now + RATE_LIMIT_WINDOW_MS }
+        bucket.count++
+        await this.state.storage.put('bucket', bucket)
+        const result: RateLimitResult = {
+            allowed: bucket.count <= RATE_LIMIT_MAX,
+            retryAfterSeconds: Math.max(1, Math.ceil((bucket.resetAt - now) / 1000)),
+        }
+        return new Response(JSON.stringify(result), {
+            headers: { 'Content-Type': 'application/json' },
+        })
     }
 }
 
@@ -125,24 +192,61 @@ export default {
         }
 
         if (request.method !== 'POST') {
-            return new Response(JSON.stringify({ error: 'Method not allowed' }), {
-                status: 405,
-                headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-            })
+            return jsonError(corsHeaders, 405, 'Method not allowed')
+        }
+
+        const contentLength = Number(request.headers.get('Content-Length'))
+        if (Number.isFinite(contentLength) && contentLength > MAX_BODY_BYTES) {
+            return jsonError(corsHeaders, 413, 'Request body too large')
         }
 
         try {
-            const body = (await request.json()) as RecipeRequestBody
-            const ingredients = body.ingredients
-
-            if (!Array.isArray(ingredients) || ingredients.length === 0) {
-                return new Response(JSON.stringify({ error: 'No ingredients provided' }), {
-                    status: 400,
-                    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+            const ip = request.headers.get('CF-Connecting-IP') || 'unknown'
+            const limiter = env.RATE_LIMITER.get(env.RATE_LIMITER.idFromName(ip))
+            const limit = (await (await limiter.fetch('https://rate-limit/check')).json()) as RateLimitResult
+            if (!limit.allowed) {
+                return new Response(JSON.stringify({ error: 'Too many requests' }), {
+                    status: 429,
+                    headers: {
+                        ...corsHeaders,
+                        'Content-Type': 'application/json',
+                        'Retry-After': String(limit.retryAfterSeconds),
+                    },
                 })
             }
 
-            const ingredientList = ingredients.map(item => String(item))
+            const rawBody = await request.text()
+            if (new TextEncoder().encode(rawBody).length > MAX_BODY_BYTES) {
+                return jsonError(corsHeaders, 413, 'Request body too large')
+            }
+            let body: RecipeRequestBody
+            try {
+                const parsed: unknown = JSON.parse(rawBody)
+                if (typeof parsed !== 'object' || parsed === null) {
+                    return jsonError(corsHeaders, 400, 'Invalid JSON')
+                }
+                body = parsed as RecipeRequestBody
+            } catch {
+                return jsonError(corsHeaders, 400, 'Invalid JSON')
+            }
+            const ingredients = body.ingredients
+
+            if (!Array.isArray(ingredients) || ingredients.length === 0) {
+                return jsonError(corsHeaders, 400, 'No ingredients provided')
+            }
+            if (ingredients.length > MAX_INGREDIENTS) {
+                return jsonError(corsHeaders, 400, `Too many ingredients (max ${MAX_INGREDIENTS})`)
+            }
+
+            const ingredientList: string[] = []
+            for (const item of ingredients) {
+                if (typeof item !== 'string') return jsonError(corsHeaders, 400, 'Invalid ingredient')
+                const trimmed = item.trim()
+                if (!trimmed || trimmed.length > MAX_INGREDIENT_LENGTH) {
+                    return jsonError(corsHeaders, 400, 'Invalid ingredient')
+                }
+                ingredientList.push(trimmed)
+            }
             const language = normalizeLanguage(body.language)
             const existingDishes = normalizeExistingDishes(body.existingDishes)
 
@@ -178,10 +282,7 @@ export default {
                 const responseStatus = groqResponse.status >= 500 || groqResponse.status === 429
                     ? groqResponse.status
                     : 502
-                return new Response(JSON.stringify({ error: 'Groq API request failed', status: groqResponse.status }), {
-                    status: responseStatus,
-                    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-                })
+                return jsonError(corsHeaders, responseStatus, 'Groq API request failed')
             }
 
             const completion = (await groqResponse.json()) as GroqCompletion
@@ -198,10 +299,7 @@ export default {
             })
         } catch (err) {
             console.error(err)
-            return new Response(JSON.stringify({ error: 'Failed to generate recipe' }), {
-                status: 500,
-                headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-            })
+            return jsonError(corsHeaders, 500, 'Failed to generate recipe')
         }
     },
 }

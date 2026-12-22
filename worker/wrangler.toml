@@ -1,3 +1,12 @@
 name = "chef-kitty-proxy"
 main = "worker.ts"
 compatibility_date = "2025-07-10"
+
+# Global rate limit counter: one Durable Object instance per caller IP.
+[[durable_objects.bindings]]
+name = "RATE_LIMITER"
+class_name = "RateLimiter"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RateLimiter"]

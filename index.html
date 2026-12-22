@@ -1,10 +1,11 @@
 <!doctype html>
-<html lang="en" data-default-lang="en">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <!-- Main CSP in a meta tag, because vite.config.ts rewrites the
-         connect-src host below to the origin of VITE_API_URL at build time.
+         connect-src host below to the origin of VITE_API_URL plus the two dish
+         photo lookup hosts at build time and in dev.
          A meta tag cannot set `frame-ancestors`, `sandbox` or `report-uri`;
          `frame-ancestors` and the other security headers are in public/_headers,
          which Cloudflare Pages sends as real response headers. The Sora font is
@@ -20,7 +21,7 @@
         style-src 'self';
         font-src 'self';
         img-src 'self' data: blob: https://www.themealdb.com https://commons.wikimedia.org https://upload.wikimedia.org;
-        connect-src 'self' https: ws: wss:;
+        connect-src 'self' https://www.themealdb.com https://commons.wikimedia.org;
         form-action 'self'
       "
     />
